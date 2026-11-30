@@ -64,6 +64,7 @@
       <button data-go="wardrobe" data-r="chars" class="btn">WARDROBE</button>
       <button data-go="raids" data-r="storymenu" class="btn">RAIDS</button>
       <button data-go="records" data-r="chars" class="btn">RECORDS</button>
+      <button data-go="boards" data-r="chars" class="btn">LEADERBOARDS</button>
     </div>
     <button data-go="howto" class="btn small">HOW TO PLAY</button>
   </nav>
@@ -99,6 +100,9 @@
   <header><button class="back" data-go="menu">‹</button><h2>HOW TO PLAY</h2></header>
   <div class="howto">
     <div class="tip"><b>Drag</b> anywhere, left and right, to steer.</div>
+    <div class="tip"><b>Corners:</b> the streets turn. When arrows ‹‹ or ›› glow, <b>swipe left or right</b> (or use the arrow keys) to take the corner. Miss it and you hit the wall: slow means you get knocked down, fast means the run is over. Swiping the wrong way bumps you into the wall.</div>
+    <div class="tip"><b>Junctions:</b> pick a way. Lanterns mark a safe street; <b class="cy">blue light</b> means risky but more energy; <b style="color:#ff6a7a">red talismans</b> mean a dead end. In a dead end, <b>jump just before the wall</b> to climb over it.</div>
+    <div class="tip"><b>Difficulty:</b> Story, Easy, Normal, Hard or Nightmare. Pick before each run; it is locked during the run. Harder levels multiply your score and have their own leaderboard.</div>
     <div class="tip"><b>Swipe up</b> to vault low ropes and boss shockwaves.</div>
     <div class="tip"><b>Hold</b> after swiping up to jump higher.</div>
     <div class="tip"><b>Swipe up right in front of crates</b> to vault over them.</div>
@@ -177,6 +181,24 @@
   <div id="records" class="records"></div>
 </section>
 
+<!-- DIFFICULTY -->
+<section id="s-difficulty" class="screen panel">
+  <header><button class="back" id="diff-back">‹</button><h2>CHOOSE DIFFICULTY</h2></header>
+  <div id="diff-list" class="diff-list"></div>
+  <button id="diff-go" class="btn big primary">RUN</button>
+  <div class="diff-note">Your choice is remembered. It never changes by itself and is locked once a run starts.</div>
+</section>
+
+<!-- LEADERBOARDS -->
+<section id="s-boards" class="screen panel">
+  <header><button class="back" data-go="menu">‹</button><h2>LEADERBOARDS</h2></header>
+  <div id="board-tabs" class="board-tabs"></div>
+  <label class="board-name">Your name <input id="board-name" maxlength="14" autocomplete="off" spellcheck="false"></label>
+  <div id="board-pb" class="board-pb"></div>
+  <div id="board-list" class="board-list"></div>
+  <div class="diff-note">Each difficulty has its own board. CPU rows are computer couriers to beat. Scores are saved on this device.</div>
+</section>
+
 <!-- HUD -->
 <section id="s-hud" class="screen hud">
   <div class="hud-top">
@@ -193,6 +215,7 @@
   <div id="banner" class="banner"><div class="b1"></div><div class="b2"></div></div>
   <div id="prompt" class="prompt hidden"><div class="pic"></div><div class="txt"></div></div>
   <div id="warn-behind" class="warn behind">!</div>
+  <div id="cue-l" class="cue">‹‹</div><div id="cue-r" class="cue">››</div>
   <div id="front-warn" class="front-warn"><div class="f1"></div><div class="f2"></div></div>
   <div id="status-chips" class="status-chips"></div>
   <div id="fx-status" class="fx-status"></div>
