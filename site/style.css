@@ -101,14 +101,14 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .pop{font-weight:900;font-style:italic;font-size:22px;letter-spacing:.06em;text-shadow:0 2px 0 #140a22,0 0 10px rgba(0,0,0,.6);animation:pop .9s ease-out forwards}
 .pop.cyan{color:var(--cyan);font-size:26px}.pop.gold{color:var(--amber);font-size:30px}.pop.bad{color:#ff6a7a}
 @keyframes pop{0%{transform:scale(.4);opacity:0}15%{transform:scale(1.15);opacity:1}30%{transform:scale(1)}100%{transform:translateY(-50px);opacity:0}}
-.banner{position:absolute;left:0;right:0;top:45%;text-align:center;opacity:0;pointer-events:none}
+.banner{position:absolute;left:0;right:0;top:calc(var(--st,0px) + 126px);text-align:center;opacity:0;pointer-events:none}
 .banner.show{animation:banner 2.6s ease-out forwards}
-.banner .b1{display:inline-block;font-size:34px;font-weight:900;font-style:italic;letter-spacing:.08em;padding:6px 26px;background:linear-gradient(90deg,transparent,rgba(20,10,34,.85) 20%,rgba(20,10,34,.85) 80%,transparent);text-shadow:0 0 14px rgba(255,181,74,.8)}
-.banner .b2{font-size:15px;margin-top:6px;letter-spacing:.06em;text-shadow:0 1px 0 #000;padding:0 20px}
+.banner .b1{display:inline-block;font-size:24px;font-weight:900;font-style:italic;letter-spacing:.08em;padding:6px 26px;background:linear-gradient(90deg,transparent,rgba(20,10,34,.85) 20%,rgba(20,10,34,.85) 80%,transparent);text-shadow:0 0 14px rgba(255,181,74,.8)}
+.banner .b2{font-size:13px;margin-top:6px;letter-spacing:.06em;text-shadow:0 1px 0 #000;padding:0 20px}
 @keyframes banner{0%{opacity:0;transform:translateX(-40px) skewX(-12deg)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateX(40px)}}
 .prompt{position:absolute;left:50%;top:calc(var(--st,0px) + 92px);transform:translateX(-50%);max-width:88%;display:flex;align-items:center;gap:8px;white-space:nowrap;background:rgba(20,10,34,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border:1px solid rgba(143,244,255,.5);border-radius:999px;padding:5px 14px;pointer-events:none;z-index:4;animation:tipin .25s ease-out}
 @keyframes tipin{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
-.prompt .txt{font-size:14px;font-weight:900;letter-spacing:.05em;text-shadow:0 1px 2px #000}
+.prompt .txt{font-size:calc(14px * var(--tip-scale,1));font-weight:900;letter-spacing:.05em;text-shadow:0 1px 2px #000}
 .prompt .pic{font-size:15px;line-height:1}
 .prompt[data-k=turnL] .pic::before{content:"⬅";color:var(--amber)}.prompt[data-k=turnR] .pic::before{content:"➡";color:var(--amber)}.prompt[data-k=turn] .pic::before{content:"⬅➡";color:var(--amber)}.prompt[data-k=down] .pic::before{content:"⬇"}
 .prompt[data-k=drag] .pic::before{content:"👆";display:inline-block;animation:dragx 1.2s ease-in-out infinite}
@@ -247,7 +247,7 @@ body.css-vignette #view-wrap-vig, body.css-vignette::after { content: ''; positi
 .caption.show{opacity:1;transform:none}
 .caption .src{display:block;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#c2412f;font-style:normal}
 .caption.gold{background:linear-gradient(180deg,#fff3c4,#ffd98a);box-shadow:0 0 18px rgba(255,200,90,.7),4px 4px 0 #1a0a2a}
-.whisper{position:absolute;left:0;right:0;top:40%;text-align:center;font-style:italic;color:#fff2c0;font-size:15px;text-shadow:0 0 10px rgba(255,190,90,.9),0 2px 4px #000;opacity:0;pointer-events:none}
+.whisper{position:absolute;left:0;right:0;top:calc(var(--st,0px) + 236px);text-align:center;font-style:italic;color:#fff2c0;font-size:15px;text-shadow:0 0 10px rgba(255,190,90,.9),0 2px 4px #000;opacity:0;pointer-events:none}
 .whisper.show{animation:whisp 2.2s ease forwards}
 @keyframes whisp{0%{opacity:0;transform:translateY(10px)}20%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
 
@@ -384,13 +384,13 @@ body.awake #hud-bottom, body.awake #hotbar{visibility:hidden}
 @keyframes chpulse{to{transform:scale(1.08);text-shadow:0 0 10px #ff2a4a}}
 body.danger .fx-danger{animation:dpulse .55s infinite alternate}
 @keyframes dpulse{from{filter:brightness(1)}to{filter:brightness(1.25)}}
-.front-warn{position:absolute;left:0;right:0;top:calc(var(--st,0px) + 150px);text-align:center;pointer-events:none;opacity:0}
+.front-warn{position:absolute;left:0;right:0;top:calc(var(--st,0px) + 192px);text-align:center;pointer-events:none;opacity:0}
 .front-warn .f1{font-weight:900;font-size:19px;color:#ffd070;text-shadow:0 0 10px #ff9a2a,0 2px 0 #000}
 .front-warn .f2{font-size:12px;color:#fff;text-shadow:0 1px 3px #000}
 .front-warn.hard .f1{color:#ff4a4a;text-shadow:0 0 12px #ff0000,0 2px 0 #000}
 .front-warn.show{animation:fwarn 2.6s ease-out}
 @keyframes fwarn{0%{opacity:0;transform:translateY(-8px)}10%,75%{opacity:1;transform:none}100%{opacity:0}}
-.status-chips{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st,0px) + 198px);display:flex;gap:6px;pointer-events:none}
+.status-chips{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st,0px) + 266px);display:flex;gap:6px;pointer-events:none}
 .st-chip{position:relative;overflow:hidden;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;background:rgba(20,10,40,.8);box-shadow:0 0 0 2px var(--c),0 0 12px var(--c);font-size:12px;font-weight:800;color:#fff}
 .st-chip b{color:var(--c);font-size:15px}.st-chip em{font-style:normal;color:var(--c)}
 .st-chip i{position:absolute;left:0;bottom:0;height:3px;background:var(--c)}
@@ -434,3 +434,32 @@ body.st-daze .fx-status{opacity:1;background:radial-gradient(circle,transparent 
 .board-list tr.cpu td{opacity:.6}
 .board-list .tag{font-size:9px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.15);margin-left:4px}
 .res-diff{font-size:13px;margin-top:4px;opacity:.9}
+
+/* branding: The Last Lantern is the game, Lanternfall: Night Runners its edition subtitle */
+.splash-sub{font-size:13px;letter-spacing:.18em;color:var(--cyan);margin:-8px 0 14px;opacity:.9}
+.game-title{font-weight:900;font-style:italic;letter-spacing:.14em;font-size:clamp(26px,8.4vw,44px);color:#fff2c0;text-shadow:0 0 18px rgba(255,181,74,.9),0 3px 0 #140a22;margin-bottom:2px;animation:logoIn .9s cubic-bezier(.2,1.6,.4,1)}
+.title-wrap .logo{width:70%}
+
+/* grouped main menu */
+.menu-h{font-size:10px;font-weight:900;letter-spacing:.3em;color:var(--cyan);opacity:.85;margin:4px 0 -4px 4px;text-shadow:0 1px 2px #000}
+.menu-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.menu-row .btn{font-size:16px;padding:10px 10px}
+.btn.mid{font-size:16px;padding:10px 14px}
+.menu-grid.g4{grid-template-columns:repeat(4,1fr)}.menu-grid.g3{grid-template-columns:repeat(3,1fr)}
+.menu-grid.g4 .btn,.menu-grid.g3 .btn{font-size:11px;padding:9px 2px;text-align:center;letter-spacing:.06em;border-left-width:3px}
+.btn.locked{opacity:.5}.btn.locked::after{content:" 🔒";font-size:10px}
+.diff .dx{opacity:.75;font-size:12px}
+
+/* accessibility */
+body.hi-contrast .prompt,body.hi-contrast .banner .b1{background:#000!important;border-color:#fff!important;color:#fff}
+body.hi-contrast .cue{color:#fff;text-shadow:0 0 0 #000,0 0 6px #000,0 0 2px #000}
+body.no-flash .fx-flash{display:none!important}
+body.no-flash .fx-danger{opacity:.35!important}
+body.reduce-motion .banner.show{animation:bannerfade 2.6s linear forwards}
+@keyframes bannerfade{0%{opacity:0}10%{opacity:1}85%{opacity:1}100%{opacity:0}}
+.set-desc{font-size:11px;opacity:.7;margin:-4px 0 6px}
+.board-local{font-size:12px;line-height:1.35;background:rgba(143,244,255,.08);border-left:3px solid var(--cyan);padding:7px 9px;border-radius:6px;margin-bottom:10px}
+.board-modes{display:flex;gap:5px;margin-bottom:8px}.board-modes button{flex:1;padding:6px 2px;font-size:11px;border-radius:14px;background:rgba(255,255,255,.06);color:var(--white);border:1px solid rgba(255,255,255,.15)}.board-modes button.sel{background:var(--cyan);color:#140a22;font-weight:900}
+.board-cpu{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-top:10px}
+.controls{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}.controls th{text-align:left;font-size:11px;opacity:.6;padding:4px}.controls td{padding:7px 5px;border-bottom:1px solid rgba(255,255,255,.1);vertical-align:top;line-height:1.3}.controls td:first-child{width:38%}
+#s-menu .btn.big{font-size:clamp(19px,6.2vw,28px);padding:12px 16px}
