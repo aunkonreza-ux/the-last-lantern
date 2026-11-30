@@ -1,0 +1,36 @@
+name: Publish game to GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pages.yml', 'release.txt']
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the built game and check it
+        run: |
+          set -e
+          URL=$(sed -n 1p release.txt); SUM=$(sed -n 2p release.txt)
+          curl -sSfL -o site.tar.gz "$URL"
+          echo "$SUM  site.tar.gz" | sha256sum -c -
+          mkdir -p site && tar xzf site.tar.gz -C site && rm site.tar.gz
+          touch site/.nojekyll
+      - name: Keep a copy of the game files in the repo
+        run: |
+          set -e
+          rsync -a --delete --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site site/ ./
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A; git diff --cached --quiet || git commit -m "Game files from release.txt"; git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
