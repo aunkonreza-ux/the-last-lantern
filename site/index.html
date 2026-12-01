@@ -113,6 +113,7 @@
     <table class="controls">
       <tr><th>Do this</th><th>What happens</th></tr>
       <tr><td><b>Drag</b> and hold</td><td>Move across the street.</td></tr>
+      <tr><td><b>Tilt</b> the phone (optional)</td><td>Settings › Controls › TILT. Steers instead of dragging; swipes still turn, jump and slide.</td></tr>
       <tr><td><b>Swipe left / right</b> when ‹‹ ›› glow</td><td>Take the corner. Missing it hits the wall: slow = knocked down, fast = run over. The wrong way = wall bump.</td></tr>
       <tr><td><b>Quick flick</b> left / right (no arrows)</td><td>Dodge-roll: half a second where nothing can hurt you. Ready again after 1 s.</td></tr>
       <tr><td><b>Swipe up</b></td><td>Jump. Keep your finger down to jump higher. Right in front of crates it becomes a vault.</td></tr>
@@ -122,6 +123,7 @@
       <tr><td><b>AWAKEN</b> (Endless)</td><td>Spends <b style="color:#ffd070">energy</b>, a separate gold bar filled during the day. Tap a power when the ring is green for PERFECT.</td></tr>
     </table>
     <div class="tip">Keyboard: arrows or WASD (left/right also turn corners), Down/S slide, Q/E roll, 1-3 powers, 4-7 items. Settings has <b>Assisted turning</b> if quick swipes are hard.</div>
+    <div class="tip"><b>Stumbles:</b> one stumble and something starts following you. Run clean, without hitting anything, until it falls back. Stumble again before that and it reaches you.</div>
     <div class="tip"><b>Junctions:</b> pick a way. Lanterns mark a safe street; <b class="cy">blue light</b> means risky but more energy; <b style="color:#ff6a7a">red talismans</b> mean a dead end. In a dead end, <b>jump just before the wall</b> to climb over it.</div>
     <div class="tip"><b>Difficulty:</b> Story, Easy, Normal, Hard or Nightmare. Pick before each run; it is locked during the run. Harder levels multiply your score and have their own leaderboard.</div>
     <div class="tip"><b>STRIKE</b> hits Hollows all around you. Tap it 3 times for a combo; the first hit knocks a Hollow back, the next one frees it. Strike just as one catches you for a COUNTER. Hold STRIKE and let go for a heavy hit (costs 15% glow).</div>
@@ -157,7 +159,24 @@
       <div class="seg" id="set-quality"><button data-q="auto">AUTO</button><button data-q="ultra">ULTRA</button><button data-q="high">HIGH</button><button data-q="medium">MED</button><button data-q="low">LOW</button></div>
     </label>
     <div class="set-desc" id="set-quality-desc"></div>
+    <div class="set-h">CONTROLS</div>
+    <label>Steering mode
+      <div class="seg" id="set-steermode"><button data-v="touch">TOUCH</button><button data-v="tilt">TILT (GYRO)</button></div>
+    </label>
+    <div class="set-desc" id="set-gyro-msg">Touch: drag your finger left and right. Tilt: tilt the phone to steer; swipes and taps still work for jumping, sliding and turning.</div>
+    <div id="set-gyro-box">
+      <button class="btn small" id="set-calibrate">Calibrate now (hold the phone how you play)</button>
+      <label>Tilt sensitivity
+        <div class="seg" id="set-gyrosens"><button data-v="low">LOW</button><button data-v="medium">MEDIUM</button><button data-v="high">HIGH</button></div>
+      </label>
+      <label>Dead zone (degrees ignored around centre) <input type="range" min="0" max="8" step="0.5" id="set-gyrodead"></label>
+      <label class="row">Re-centre at the start of every run <input type="checkbox" id="set-gyroauto"></label>
+    </div>
+    <label class="row">Haptic feedback (vibration) <input type="checkbox" id="set-haptics"></label>
+    <div class="set-desc" id="set-haptics-msg">Off by default. When on, only big moments buzz: a hard hit, a counter, a special attack, night falling, capture. Never while you steer.</div>
+    <button class="btn small" id="set-retips">Show control tips again next run</button>
     <div class="set-h">COMFORT &amp; ACCESSIBILITY</div>
+    <label class="row">Show exact pursuit distance <input type="checkbox" id="set-meter"></label>
     <label class="row">Reduce camera shake <input type="checkbox" id="set-reducefx"></label>
     <label class="row">Reduce flashes <input type="checkbox" id="set-noflash"></label>
     <label class="row">Reduce motion (no camera tilt in turns) <input type="checkbox" id="set-reducemotion"></label>
