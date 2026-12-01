@@ -18,9 +18,16 @@ jobs:
         run: |
           set -e
           URL=$(sed -n 1p release.txt); SUM=$(sed -n 2p release.txt)
-          curl -sSfL -o site.tar.gz "$URL"
-          echo "$SUM  site.tar.gz" | sha256sum -c -
-          mkdir -p site && tar xzf site.tar.gz -C site && rm site.tar.gz
+          mkdir -p site
+          if [ "$URL" = "repo" ]; then
+            # Game files are committed in the repo itself: publish them as they are.
+            rsync -a --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site ./ site/
+            echo "Publishing game files from the repo (version $SUM)"
+          else
+            curl -sSfL -o site.tar.gz "$URL"
+            echo "$SUM  site.tar.gz" | sha256sum -c -
+            tar xzf site.tar.gz -C site && rm site.tar.gz
+          fi
           touch site/.nojekyll
       - name: Keep a copy of the game files in the repo
         run: |
