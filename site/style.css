@@ -472,3 +472,15 @@ body.reduce-motion.captured::after{animation-duration:.3s}
 #chase.noexact .ch-bar{display:none}
 #set-gyro-box{display:flex;flex-direction:column;gap:8px}
 #set-gyro-box.hidden{display:none}
+
+/* v3.5.1 one message at a time in the top area */
+.caption{top:calc(var(--st) + 128px)}
+body.banner-on .caption.show{opacity:0;transform:translateY(-6px)}
+body.cap-on:not(.banner-on) .front-warn{top:calc(var(--st,0px) + 216px)}
+body.cap-on:not(.banner-on) .whisper{top:calc(var(--st,0px) + 262px)}
+.itemget{left:auto;right:calc(var(--sr,0px) + 8px);top:calc(var(--st,0px) + 300px);transform:translateX(12px);max-width:64%}
+.itemget.show{transform:none}
+.itemget .t2{white-space:normal}
+body.banner-on .front-warn{top:calc(var(--st,0px) + 214px)}
+body.banner-on .whisper{top:calc(var(--st,0px) + 262px)}
+.banner .b1{white-space:nowrap;font-size:min(24px,6vw);letter-spacing:.04em}
