@@ -487,3 +487,7 @@ body.banner-on .whisper{top:calc(var(--st,0px) + 262px)}
 .radar .track i{transition:opacity .3s,transform .3s}
 .radar .track i[data-st="suspicious"],.radar .track i[data-st="investigate"]{background:radial-gradient(circle at 40% 40%,#fff 0 16%,#ffb040 22%,#3a200a 70%);box-shadow:0 0 6px #ffb040}
 .radar .track i[data-st="lost"],.radar .track i[data-st="search"],.radar .track i[data-st="unaware"]{background:radial-gradient(circle at 40% 40%,#fff 0 14%,#7fb4ff 20%,#0a1a3a 70%);box-shadow:none;opacity:.55;transform:scale(.8)}
+
+/* 3.8 Story Mode: a gentler danger vignette */
+body.story-mode .fx-danger{box-shadow:inset 0 -60px 80px -20px rgba(255,140,90,.5),inset 0 0 60px rgba(80,20,90,.35)}
+body.story-mode.danger .fx-danger{animation:dpulse 1.6s infinite alternate}
