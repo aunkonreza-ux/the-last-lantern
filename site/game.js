@@ -2,7 +2,7 @@ var iv = Object.defineProperty,
   nv = (r40, t) => {
     for (var e in t) iv(r40, e, { get: t[e], enumerable: !0 });
   },
-  Wl = "3.9.0",
+  Wl = "3.11.0",
   Ft = {
     fixedStep: 0.016666666666666666,
     streetHalfWidth: 4.2,
@@ -40585,8 +40585,8 @@ var $E = {
             : t === "soft"
               ? "rgba(255,170,120,.22)"
               : t === "cyan"
-                ? "rgba(143,244,255,.6)"
-                : "rgba(255,250,235,.95)"),
+              ? "rgba(143,244,255,.6)"
+              : "rgba(255,250,235,.95)"),
         e.offsetWidth,
         e.classList.add("go"));
     }
@@ -41693,8 +41693,7 @@ function Ly(r40) {
         i.fk = _;
         let v = this.status && this.status.blur > 0 ? 0.5 : 1;
         let y = this.sty ? 0.5 : 1;
-        ((g.near = i.fog.near * (1 - _ * 0.35 * y) * v),
-          (g.far = i.fog.far * (1 - _ * 0.28 * y) * v));
+        ((g.near = i.fog.near * (1 - _ * 0.35 * y) * v), (g.far = i.fog.far * (1 - _ * 0.28 * y) * v));
       }
       let p =
         m > 0.2 && Math.sin(this.time * 31) * Math.sin(this.time * 7.3) > 0.55 ? 1 - m * 0.45 : 1;
@@ -45026,26 +45025,26 @@ function LLai(r40) {
     }));
 }
 var LLSTORY = {
-  first: 16,
-  calm: [20, 30],
-  active: [22, 32],
-  preBoss: 12,
-  beat: 8,
-  sightGap: [20, 34],
-  calmLines: [
-    "The lanterns hum softly overhead. Nothing follows you here.",
-    "A warm breeze drifts through the street. Take a breath.",
-    "Fireflies wander between the eaves.",
-    "For a moment, the whole city is quiet.",
-    "Somewhere far away, a temple bell answers the night.",
-    "The shadows have lost your trail. Enjoy the view.",
-  ],
-  stirLines: [
-    "Something stirs in the dark behind you...",
-    "The air turns cold. Shadows are waking.",
-    "A whisper slides along the rooftops...",
-  ],
-};
+    first: 16,
+    calm: [20, 30],
+    active: [22, 32],
+    preBoss: 12,
+    beat: 8,
+    sightGap: [20, 34],
+    calmLines: [
+      "The lanterns hum softly overhead. Nothing follows you here.",
+      "A warm breeze drifts through the street. Take a breath.",
+      "Fireflies wander between the eaves.",
+      "For a moment, the whole city is quiet.",
+      "Somewhere far away, a temple bell answers the night.",
+      "The shadows have lost your trail. Enjoy the view.",
+    ],
+    stirLines: [
+      "Something stirs in the dark behind you...",
+      "The air turns cold. Shadows are waking.",
+      "A whisper slides along the rooftops...",
+    ],
+  };
 function LLstory(r40) {
   let t = r40.prototype;
   ((t.storyInit = function () {
@@ -45067,7 +45066,9 @@ function LLstory(r40) {
       line: Math.floor(ji(0, LLSTORY.calmLines.length)),
       flyT: 0,
     }),
-      this.world && this.world.baseFog && this.world.baseFog.lerp(new Q(16754784), 0.14),
+      this.world &&
+        this.world.baseFog &&
+        this.world.baseFog.lerp(new Q(16754784), 0.14),
       this.storyFlies());
   }),
     (t.storyEnd = function () {
@@ -45081,7 +45082,9 @@ function LLstory(r40) {
           : ((n.phase = "calm"),
             (n.t = e),
             i !== !1 &&
-              this.ui.whisper(i || LLSTORY.calmLines[n.line++ % LLSTORY.calmLines.length])));
+              this.ui.whisper(
+                i || LLSTORY.calmLines[n.line++ % LLSTORY.calmLines.length],
+              )));
     }),
     (t.storyBeat = function () {
       this.sty && !this.bossPhase && this.storyCalm(LLSTORY.beat, !1);
@@ -45523,6 +45526,8 @@ function LLflow(r40) {
 }
 
 (Ay(Qn), Cy(Qn), vy(Qn), ay(Qn), cy(Qn), Ly(Qn), LLai(Qn), LLstory(Qn), LLflow(Qn));
+// ASMR audio layer (asmr.js): wraps game methods and the audio engine, never changes game rules.
+window.LLASMR && window.LLASMR(Qn, G, O, Lt);
 var nd = class {
     constructor(t, e) {
       ((this.game = t),
