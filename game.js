@@ -2,7 +2,7 @@ var iv = Object.defineProperty,
   nv = (r40, t) => {
     for (var e in t) iv(r40, e, { get: t[e], enumerable: !0 });
   },
-  Wl = "3.8.0",
+  Wl = "3.9.0",
   Ft = {
     fixedStep: 0.016666666666666666,
     streetHalfWidth: 4.2,
@@ -36105,6 +36105,7 @@ function ay(r40) {
         this.tryCrane() ||
         ((n.invuln = this.sty ? 2.2 : 1),
         (n.stumbleT = ve.stumbleTime * (this.sty ? 0.7 : 1)),
+        this.flowEnd(!0),
         (this.combo = 0),
         (this.slowT = 0.2),
         G.sfx("sfx_hit", this.sty ? 0.6 : 0.9),
@@ -40584,8 +40585,8 @@ var $E = {
             : t === "soft"
               ? "rgba(255,170,120,.22)"
               : t === "cyan"
-              ? "rgba(143,244,255,.6)"
-              : "rgba(255,250,235,.95)"),
+                ? "rgba(143,244,255,.6)"
+                : "rgba(255,250,235,.95)"),
         e.offsetWidth,
         e.classList.add("go"));
     }
@@ -41692,7 +41693,8 @@ function Ly(r40) {
         i.fk = _;
         let v = this.status && this.status.blur > 0 ? 0.5 : 1;
         let y = this.sty ? 0.5 : 1;
-        ((g.near = i.fog.near * (1 - _ * 0.35 * y) * v), (g.far = i.fog.far * (1 - _ * 0.28 * y) * v));
+        ((g.near = i.fog.near * (1 - _ * 0.35 * y) * v),
+          (g.far = i.fog.far * (1 - _ * 0.28 * y) * v));
       }
       let p =
         m > 0.2 && Math.sin(this.time * 31) * Math.sin(this.time * 7.3) > 0.55 ? 1 - m * 0.45 : 1;
@@ -42545,6 +42547,7 @@ var km = class {
         this.initGloam(),
         this.initRoute(),
         this.storyInit(),
+        this.flowInit(),
         this.initItems(),
         this.initCombat(),
         (this.nextPatternZ = -30),
@@ -43490,7 +43493,9 @@ var km = class {
           this.updateChase(t),
           this.updateGloam(t),
           this.storyUpdate(t),
-          this.comboT > 0 && ((this.comboT -= t), this.comboT <= 0 && (this.combo = 0)),
+          this.comboT > 0 &&
+            ((this.comboT -= t), this.comboT <= 0 && (this.flowEnd(), (this.combo = 0))),
+          this.flowTick(),
           (this.meter = Ke(this.meter, 0, 100)),
           this.meter >= 100 &&
             ((this.fullGlowT += t), this.fullGlowT >= 10 && this.ui.achieve("brightest")),
@@ -43794,7 +43799,7 @@ var km = class {
         for (let a of s.items) {
           if (!a.alive) continue;
           if (a.z > e.z + 8) {
-            a.alive = !1;
+            ((a.alive = !1), this.flowMissOrb());
             continue;
           }
           let o = a.x - e.x,
@@ -44204,7 +44209,10 @@ var km = class {
       this.world.followCamera(this.camPos, Math.atan2(-v, -y), t, A);
     }
     finish(t) {
-      ((this.state = "idle"), this.cleanupGloam && this.cleanupGloam(), this.storyEnd());
+      (t && this.flowEnd(!1, !0),
+        (this.state = "idle"),
+        this.cleanupGloam && this.cleanupGloam(),
+        this.storyEnd());
       let e =
           this.mode === "survival"
             ? this.variant && this.variant !== "pursuit"
@@ -44269,6 +44277,7 @@ var km = class {
         ((c.variant = this.variant),
         (c.endReason = t ? null : this.endReason),
         this.loopRewards(c),
+        this.flowResults(c),
         (c.diff = this.diffId),
         (c.diffName = this.D.name),
         (c.diffMult = this.D.mult),
@@ -45017,26 +45026,26 @@ function LLai(r40) {
     }));
 }
 var LLSTORY = {
-    first: 16,
-    calm: [20, 30],
-    active: [22, 32],
-    preBoss: 12,
-    beat: 8,
-    sightGap: [20, 34],
-    calmLines: [
-      "The lanterns hum softly overhead. Nothing follows you here.",
-      "A warm breeze drifts through the street. Take a breath.",
-      "Fireflies wander between the eaves.",
-      "For a moment, the whole city is quiet.",
-      "Somewhere far away, a temple bell answers the night.",
-      "The shadows have lost your trail. Enjoy the view.",
-    ],
-    stirLines: [
-      "Something stirs in the dark behind you...",
-      "The air turns cold. Shadows are waking.",
-      "A whisper slides along the rooftops...",
-    ],
-  };
+  first: 16,
+  calm: [20, 30],
+  active: [22, 32],
+  preBoss: 12,
+  beat: 8,
+  sightGap: [20, 34],
+  calmLines: [
+    "The lanterns hum softly overhead. Nothing follows you here.",
+    "A warm breeze drifts through the street. Take a breath.",
+    "Fireflies wander between the eaves.",
+    "For a moment, the whole city is quiet.",
+    "Somewhere far away, a temple bell answers the night.",
+    "The shadows have lost your trail. Enjoy the view.",
+  ],
+  stirLines: [
+    "Something stirs in the dark behind you...",
+    "The air turns cold. Shadows are waking.",
+    "A whisper slides along the rooftops...",
+  ],
+};
 function LLstory(r40) {
   let t = r40.prototype;
   ((t.storyInit = function () {
@@ -45058,9 +45067,7 @@ function LLstory(r40) {
       line: Math.floor(ji(0, LLSTORY.calmLines.length)),
       flyT: 0,
     }),
-      this.world &&
-        this.world.baseFog &&
-        this.world.baseFog.lerp(new Q(16754784), 0.14),
+      this.world && this.world.baseFog && this.world.baseFog.lerp(new Q(16754784), 0.14),
       this.storyFlies());
   }),
     (t.storyEnd = function () {
@@ -45074,9 +45081,7 @@ function LLstory(r40) {
           : ((n.phase = "calm"),
             (n.t = e),
             i !== !1 &&
-              this.ui.whisper(
-                i || LLSTORY.calmLines[n.line++ % LLSTORY.calmLines.length],
-              )));
+              this.ui.whisper(i || LLSTORY.calmLines[n.line++ % LLSTORY.calmLines.length])));
     }),
     (t.storyBeat = function () {
       this.sty && !this.bossPhase && this.storyCalm(LLSTORY.beat, !1);
@@ -45287,7 +45292,237 @@ Object.assign(ym.prototype, {
   },
 });
 
-(Ay(Qn), Cy(Qn), vy(Qn), ay(Qn), cy(Qn), Ly(Qn), LLai(Qn), LLstory(Qn));
+var LLFLOW = {
+    // move families that build Flow. Variety is what counts, not repetition.
+    kinds: ["evade", "slide", "vault", "turn", "strike", "trick", "light"],
+    names: {
+      evade: "EVADE",
+      slide: "SLIDE",
+      vault: "VAULT",
+      turn: "TURN",
+      strike: "STRIKE",
+      trick: "OUTSMART",
+      light: "STREAK",
+    },
+    flowAt: 4,
+    perfectAt: 6,
+    bankMin: 6,
+    streakStep: 10,
+  };
+function LLflow(r40) {
+  let t = r40.prototype,
+    oAdd = t.addScore,
+    oBump = t.bumpCombo;
+  // Tag each combo bump with the move that earned it. Call sites bump before or after
+  // scoring, so pair a label and a bump only when both happen in the same frame.
+  ((t.addScore = function (e, i, n) {
+    let s = oAdd.call(this, e, i, n);
+    return (
+      this._fpend === this.time
+        ? ((this._fpend = null), this.flowTagged(i || ""))
+        : ((this._ftag = i), (this._ftagT = this.time)),
+      s
+    );
+  }),
+    (t.bumpCombo = function (e = 1) {
+      (oBump.call(this, e), this.sty && (this.comboT = Math.max(this.comboT, 4.6)));
+      if (!this.fl || this.state !== "run") return;
+      if (e === 0.25) return this.flowOrb();
+      this._ftag != null && this._ftagT === this.time
+        ? (this.flowTagged(this._ftag), (this._ftag = null))
+        : (this._fpend = this.time);
+    }),
+    (t.flowTagged = function (e) {
+      let i = this.flowKind(e);
+      i && this.fl && this.state === "run" && this.flowAdd(i);
+    }),
+    (t.flowKind = function (e) {
+      return /^IT\b|^$/.test(e)
+        ? "trick"
+        : /NEAR MISS|DODGE|AVOIDED|LEAP/.test(e)
+          ? "evade"
+          : /SLIDE/.test(e)
+            ? "slide"
+            : /VAULT/.test(e)
+              ? "vault"
+              : /TURN/.test(e)
+                ? "turn"
+                : /HIT|BREAK|FREED/.test(e)
+                  ? "strike"
+                  : /MEMORY|STREAK/.test(e)
+                    ? "light"
+                    : null;
+    }),
+    (t.flowKey = function () {
+      return this.mode === "survival"
+        ? this.variant && this.variant !== "pursuit"
+          ? this.variant
+          : "survival"
+        : this.stage && this.stage.id;
+    }),
+    (t.flowInit = function () {
+      O.data.records = O.data.records || {};
+      let e = this.flowKey(),
+        i = (O.data.records[e] = O.data.records[e] || {});
+      ((this.fl = {
+        set: new Set(),
+        last: null,
+        streak: 0,
+        bestStreak: 0,
+        bestFlow: 0,
+        banked: 0,
+        chains: 0,
+        rec: Object.assign({}, i),
+        saidChain: !1,
+        saidDist: !1,
+        on: !1,
+      }),
+        (this.flowStats = null),
+        this.flowHud());
+      let n = [];
+      (i.chain >= 10 && n.push("chain " + i.chain),
+        this.mode === "survival" && i.dist >= 150 && n.push(i.dist + " m"),
+        n.length &&
+          !this.sty &&
+          !this.tutorial &&
+          setTimeout(() => {
+            this.state === "run" && this.ui.whisper("Your best here: " + n.join(" \xB7 "));
+          }, 2600));
+    }),
+    (t.flowAdd = function (e, i) {
+      let n = this.fl,
+        s = !n.set.has(e);
+      if (
+        ((n.last = e),
+        e === "evade" && this.flowPulse("evade"),
+        (e === "slide" || e === "vault") && G.sfx("sfx_near", 0.35, e === "slide" ? 0.8 : 1.25),
+        !s)
+      )
+        return;
+      (n.set.add(e), oBump.call(this, 1));
+      let a = n.set.size;
+      ((n.bestFlow = Math.max(n.bestFlow, a)),
+        n.set.size > 1 && G.sfx("sfx_orb", 0.35, 1.1 + a * 0.12),
+        a === LLFLOW.flowAt
+          ? ((n.on = !0),
+            this.addScore(250, "IN THE FLOW", "gold"),
+            this.ui.flash("cyan"),
+            this.flowPulse("flow"))
+          : a === LLFLOW.perfectAt &&
+            (this.addScore(800, "PERFECT FLOW", "gold"),
+            G.sfx("sfx_dawn", 0.3, 1.6),
+            this.flowPulse("flow")),
+        this.flowHud());
+    }),
+    (t.flowOrb = function () {
+      let e = this.fl;
+      (e.streak++,
+        (e.bestStreak = Math.max(e.bestStreak, e.streak)),
+        e.streak % LLFLOW.streakStep === 0 &&
+          (this.addScore(40 * (e.streak / LLFLOW.streakStep), "LIGHT STREAK " + e.streak, "cyan"),
+          this.bumpCombo(1)));
+    }),
+    (t.flowMissOrb = function () {
+      this.fl && this.state === "run" && (this.fl.streak = 0);
+    }),
+    // A chain ends: bank it instead of just losing it. A clean finish banks it in full.
+    (t.flowEnd = function (e, f) {
+      let i = this.fl,
+        n = Math.floor(this.combo);
+      if (!i) return;
+      if (n >= LLFLOW.bankMin && (f || this.state === "run")) {
+        let s = i.set.size,
+          a = Math.round(n * 20 * (1 + 0.2 * s) * (e ? 0.5 : 1));
+        ((this.combo = 0),
+          (this._ftag = this._fpend = null),
+          oAdd.call(this, a, e ? `CHAIN ${n} SAVED` : `CHAIN ${n} COMPLETE`, "gold"),
+          (i.banked += a),
+          i.chains++,
+          e || G.sfx("sfx_orb", 0.5, 0.7));
+      }
+      (i.set.clear(), (i.last = null), (i.on = !1), this.flowHud(), this.flowPulse(null));
+    }),
+    (t.flowTick = function () {
+      let e = this.fl;
+      if (!e || this.state !== "run") return;
+      let i = e.rec;
+      (!e.saidChain &&
+        i.chain >= 10 &&
+        this.combo > i.chain &&
+        ((e.saidChain = !0), this.ui.pop("NEW BEST CHAIN!", "gold"), G.sfx("sfx_dawn", 0.25, 1.4)),
+        !e.saidDist &&
+          this.mode === "survival" &&
+          i.dist >= 150 &&
+          this.distance > i.dist &&
+          ((e.saidDist = !0),
+          this.ui.pop("PAST YOUR BEST " + i.dist + " m", "gold"),
+          G.sfx("sfx_dawn", 0.25, 1.2)));
+    }),
+    (t.flowHud = function () {
+      let e = D("#flow");
+      if (!e) {
+        let a = D(".scorebox");
+        if (!a) return;
+        ((e = document.createElement("div")),
+          (e.id = "flow"),
+          (e.className = "flow"),
+          (e.innerHTML =
+            '<span class="fl-l">FLOW</span>' +
+            LLFLOW.kinds.map((o) => `<i data-k="${o}" title="${LLFLOW.names[o]}"></i>`).join("")),
+          a.appendChild(e));
+      }
+      let i = this.fl,
+        n = i ? i.set : new Set(),
+        s = n.size;
+      (e.classList.toggle("on", s >= LLFLOW.flowAt),
+        e.classList.toggle("some", s > 0),
+        e.querySelectorAll("i").forEach((a) => a.classList.toggle("lit", n.has(a.dataset.k))));
+    }),
+    (t.flowPulse = function (e) {
+      let i = D("#fx-flow");
+      if (!i) {
+        ((i = document.createElement("div")), (i.id = "fx-flow"), (i.className = "fx-flow"));
+        let n = D("#fx-flash");
+        n ? n.before(i) : document.body.appendChild(i);
+      }
+      (i.classList.toggle("hold", !!(this.fl && this.fl.on)),
+        e === "evade" || e === "flow"
+          ? (i.classList.remove("pulse"), i.offsetWidth, i.classList.add("pulse"))
+          : e === null && i.classList.remove("pulse"));
+    }),
+    (t.flowResults = function (e) {
+      let i = this.fl;
+      if (!i || this.tutorial) return;
+      let n = this.flowKey(),
+        s = (O.data.records[n] = O.data.records[n] || {}),
+        a = [],
+        o = (l, c, h, u) => {
+          (c > 0 && c > (s[l] || 0) && (s[l] || 0) > 0 && a.push(`New record: ${h} <b>${c}${u || ""}</b> (was ${s[l]}${u || ""})`),
+            (s[l] = Math.max(s[l] || 0, c)));
+        };
+      (o("chain", Math.floor(this.maxCombo), "longest chain"),
+        o("flow", i.bestFlow, "flow moves"),
+        o("streak", i.bestStreak, "light streak"),
+        o("near", this.nearMisses, "near misses"),
+        o("dist", Math.round(this.distance), "distance", " m"),
+        Lt(),
+        (this.flowStats = {
+          bestFlow: i.bestFlow,
+          bestStreak: i.bestStreak,
+          banked: i.banked,
+          chains: i.chains,
+        }));
+      let l = [];
+      (i.chains &&
+        l.push(
+          `Chains banked <b>${i.chains}</b> (+${i.banked.toLocaleString()}) \xB7 Best flow <b>${i.bestFlow}/${LLFLOW.kinds.length}</b> \xB7 Light streak <b>${i.bestStreak}</b>`,
+        ),
+        (e.extra = (e.extra || []).concat(l, a.slice(0, 2).map((c) => `<span class="rec">★ ${c}</span>`))));
+      ((i.set = new Set()), (i.on = !1), this.flowHud(), this.flowPulse(null));
+    }));
+}
+
+(Ay(Qn), Cy(Qn), vy(Qn), ay(Qn), cy(Qn), Ly(Qn), LLai(Qn), LLstory(Qn), LLflow(Qn));
 var nd = class {
     constructor(t, e) {
       ((this.game = t),
