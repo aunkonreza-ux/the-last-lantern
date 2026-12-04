@@ -2,7 +2,7 @@ var iv = Object.defineProperty,
   nv = (r40, t) => {
     for (var e in t) iv(r40, e, { get: t[e], enumerable: !0 });
   },
-  Wl = "3.8.0",
+  Wl = "3.10.0",
   Ft = {
     fixedStep: 0.016666666666666666,
     streetHalfWidth: 4.2,
@@ -45288,6 +45288,8 @@ Object.assign(ym.prototype, {
 });
 
 (Ay(Qn), Cy(Qn), vy(Qn), ay(Qn), cy(Qn), Ly(Qn), LLai(Qn), LLstory(Qn));
+// ASMR audio layer (asmr.js): wraps game methods and the audio engine, never changes game rules.
+window.LLASMR && window.LLASMR(Qn, G, O, Lt);
 var nd = class {
     constructor(t, e) {
       ((this.game = t),

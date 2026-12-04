@@ -151,8 +151,15 @@
     <div class="set-h">SOUND</div>
     <label>Master <input type="range" min="0" max="1" step="0.05" id="set-master"></label>
     <label>Music <input type="range" min="0" max="1" step="0.05" id="set-music"></label>
-    <label>Sound effects <input type="range" min="0" max="1" step="0.05" id="set-sfx"></label>
-    <label>Monster voices <input type="range" min="0" max="1" step="0.05" id="set-monsters"></label>
+    <label>Ambience <input type="range" min="0" max="1" step="0.05" id="set-amb"></label>
+    <label>Footsteps &amp; movement <input type="range" min="0" max="1" step="0.05" id="set-foley"></label>
+    <label>Combat <input type="range" min="0" max="1" step="0.05" id="set-combat"></label>
+    <label>Enemies &amp; Gloam <input type="range" min="0" max="1" step="0.05" id="set-monsters"></label>
+    <label>Interface &amp; other effects <input type="range" min="0" max="1" step="0.05" id="set-sfx"></label>
+    <label>ASMR detail
+      <div class="seg" id="set-asmr"><button data-v="0" style="letter-spacing:.02em">OFF</button><button data-v="1" style="letter-spacing:.02em">SUBTLE</button><button data-v="2" style="letter-spacing:.02em">IMMERSIVE</button><button data-v="3" style="letter-spacing:.02em">ENHANCED</button></div>
+    </label>
+    <div class="set-desc" id="set-asmr-desc"></div>
     <label class="row">Mute all <input type="checkbox" id="set-mute"></label>
     <div class="set-h">GRAPHICS</div>
     <label>Quality
@@ -338,6 +345,7 @@
 <div id="toast" class="toast"></div>
 <div id="rotate" class="rotate"><div>Turn your phone upright to play</div></div>
 <div id="debug" class="debug hidden"></div>
+<script src="asmr.js"></script>
 <script type="module" src="game.js"></script>
 </body>
 </html>
