@@ -116,6 +116,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .prompt[data-k=orb] .pic::before{content:"◆";color:var(--cyan);text-shadow:0 0 10px var(--cyan)}
 .prompt[data-k=dash] .pic::before,.prompt[data-k=dawn] .pic::before{content:"⬇";display:inline-block;animation:swipey 1s ease-in-out infinite reverse}
 .prompt[data-k=glow] .pic::before{content:"👁";}
+.prompt[data-k=strike] .pic::before{content:"⬇";display:inline-block;animation:swipey 1s ease-in-out infinite reverse;color:var(--amber)}
 @keyframes dragx{0%,100%{transform:translateX(-40px)}50%{transform:translateX(40px)}}
 @keyframes swipey{0%{transform:translateY(14px);opacity:0}30%{opacity:1}100%{transform:translateY(-18px);opacity:0}}
 .warn{position:absolute;font-weight:900;font-size:30px;color:#ff4a8a;text-shadow:0 0 12px #ff3ac8,0 2px 0 #000;opacity:0;pointer-events:none}
@@ -507,3 +508,18 @@ body.story-mode.danger .fx-danger{animation:dpulse 1.6s infinite alternate}
 .fx-flow.hold.pulse{animation:none}
 .reduce-fx .fx-flow,body.no-flash .fx-flow{display:none}
 .unlocks .res-extra .rec{color:var(--amber);font-weight:900}
+/* 3.12 Phase 1: one layer per message on phones */
+.toast{visibility:hidden;transform:translateX(-50%) translateY(calc(-100% - var(--st,0px) - 90px));transition:transform .35s cubic-bezier(.2,1.4,.4,1),visibility 0s linear .4s}
+.toast.show{visibility:visible;transform:translateX(-50%) translateY(0);transition:transform .35s cubic-bezier(.2,1.4,.4,1),visibility 0s}
+body.on-hud .toast{top:auto;bottom:calc(var(--sb,0px) + 128px);font-size:13px;padding:7px 14px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%) translateY(calc(100% + var(--sb,0px) + 140px));opacity:.95}
+body.on-hud .toast.show{transform:translateX(-50%) translateY(0)}
+.raceboard{top:calc(var(--st,0px) + 138px);min-width:84px;max-width:104px;transition:opacity .25s}
+.raceboard .rk{font-size:11px;color:#ffd070;text-align:right;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:2px}
+.raceboard .rk b{font-size:14px}
+body.cap-on .raceboard,body.banner-on .raceboard{opacity:0}
+/* story: content scrolling under SKIP fades out instead of colliding with it */
+.story::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--st,0px) + 54px);background:linear-gradient(180deg,#0b0514 0,#0b0514 70%,rgba(11,5,20,0));z-index:4;pointer-events:none}
+.mh-scroll{padding-top:calc(var(--st) + 64px)}
+.mh-b.in.past{opacity:0;transform:scale(.92);transition:opacity .3s,transform .3s}
+/* empty item slots are clutter during a run: show only slots that hold something */
+.hotbar .hb.empty{display:none}

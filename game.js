@@ -2,7 +2,7 @@ var iv = Object.defineProperty,
   nv = (r40, t) => {
     for (var e in t) iv(r40, e, { get: t[e], enumerable: !0 });
   },
-  Wl = "3.11.0",
+  Wl = "3.12.0",
   Ft = {
     fixedStep: 0.016666666666666666,
     streetHalfWidth: 4.2,
@@ -35190,8 +35190,14 @@ var ym = class {
     register(t, e) {
       this.urls[t] = e;
     }
-    async unlock() {
-      if (this.unlocked) return;
+    unlock() {
+      // Re-entrant: taps that arrive before resume() settles reuse the same context.
+      return this.unlocked
+        ? Promise.resolve()
+        : this._unlocking || (this._unlocking = this._unlock().finally(() => (this._unlocking = null)));
+    }
+    async _unlock() {
+      if (this.unlocked || this.ctx) return;
       let t = window.AudioContext || window.webkitAudioContext;
       if (!t) return;
       ((this.ctx = new t()),
@@ -36048,7 +36054,7 @@ function ay(r40) {
       let i = this.p;
       if (this.state !== "run") return;
       this.recordX();
-      let n = this.hasPursuers() && !(this.tutorial && this.tutorial.step < 4) && !this.stage.calm;
+      let n = this.hasPursuers() && !(this.tutorial && this.tutorial.step < 7) && !this.stage.calm;
       if (
         n &&
         !this.boss &&
@@ -36096,22 +36102,37 @@ function ay(r40) {
         this.updateFronts(e));
     }),
     (t.collide = function (e, i) {
-      let n = this.p;
-      if ((i === "hard" && this.sty && (i = "minor"), i === "hard")) {
+      let n = this.p,
+        heavy = !1;
+      if (
+        (i === "hard" &&
+          !this.sty &&
+          this.D &&
+          (this.D.collision.soft === !0 ||
+            (this.D.collision.soft === "first" && !(this.danger && this.danger.on))) &&
+          ((i = "minor"), (heavy = !0)),
+        i === "hard" && this.sty && (i = "minor"),
+        i === "hard")
+      ) {
         this.crash(e);
         return;
       }
+      heavy &&
+        ((n.knockT = Math.max(n.knockT || 0, 0.75)),
+        this.ui.flash("red"),
+        this.ui.pop("HEAVY HIT!", "bad"),
+        Oi.fire("heavy"));
       if (
         this.tryCrane() ||
-        ((n.invuln = this.sty ? 2.2 : 1),
+        ((n.invuln = this.sty ? 2.2 : heavy ? 1.6 : 1),
         (n.stumbleT = ve.stumbleTime * (this.sty ? 0.7 : 1)),
         this.flowEnd(!0),
         (this.combo = 0),
         (this.slowT = 0.2),
         G.sfx("sfx_hit", this.sty ? 0.6 : 0.9),
         this.addShake(0.5),
-        this.ui.flash(this.sty ? "soft" : "red"),
-        this.ui.pop(this.sty ? "OOPS!" : "STUMBLE!", "bad"),
+        heavy || this.ui.flash(this.sty ? "soft" : "red"),
+        heavy || this.ui.pop(this.sty ? "OOPS!" : "STUMBLE!", "bad"),
         Oi.fire("impact"),
         this.gloamNotice && this.gloamNotice("stumble"),
         this.anim &&
@@ -36148,7 +36169,12 @@ function ay(r40) {
           : ((this.danger.t = 0),
             (this.danger.d0 = this.distance),
             (this.pd = Math.min(this.pd, ve.dangerDist + 0.4)),
-            this.ui.banner("IT'S RIGHT BEHIND YOU!", "One more stumble and it reaches you"),
+            this.ui.banner(
+              a - this.danger.strikes > 1 ? "IT'S GAINING ON YOU!" : "IT'S RIGHT BEHIND YOU!",
+              a - this.danger.strikes > 1
+                ? `${a - this.danger.strikes} more stumbles and it reaches you`
+                : "One more stumble and it reaches you",
+            ),
             G.sfx("sfx_hiss", 1, 0.7));
         return;
       }
@@ -36275,7 +36301,7 @@ function ay(r40) {
                 (a.hard
                   ? this.sty
                     ? this.collide("beast", "minor")
-                    : this.crash("beast")
+                    : this.collide("beast", "hard")
                   : this.applyStatus(a.status, s)))
             : !s.passDone &&
               l > 1 &&
@@ -36496,7 +36522,11 @@ function cy(r40) {
           done: !1,
           objs: [],
         };
-        if (o === "T") {
+        if (
+          (o === "T" && this.tutorial && (o = Math.random() < 0.5 ? "L" : "R"),
+          (h.kind = o),
+          o === "T")
+        ) {
           let d = Math.random() < 0.5 ? "L" : "R";
           Math.random() < Se.deadChance + s * 0.15 ? (h.dead = d) : (h.risky = d);
         }
@@ -36669,7 +36699,7 @@ function cy(r40) {
     (t.autopilot = function () {
       let e = this.p;
       return !!(
-        (this.tutorial && this.tutorial.step < 5) ||
+        (this.tutorial && (this.tutorial.step < 4 || this.tutorial.assist)) ||
         this.awakened ||
         this.dawnT > 0 ||
         this.bossPhase ||
@@ -38655,14 +38685,15 @@ var Cs = ["story", "easy", "normal", "hard", "nightmare"],
       obstacles: { gap: 1.75, complex: 0.2 },
       route: { gap: 1.45, junction: 0.25, dead: 0.03, safeLanterns: !0 },
       monsters: { close: 0.5, aggression: 0.45, recover: 0.5, spawn: 2.1, chase: 0.9 },
-      collision: { hardWall: 99, hardObstacle: 99, danger: 1.5 },
+      collision: { hardWall: 99, hardObstacle: 99, danger: 1.5, soft: !0, graze: 0.3 },
       pickups: { energy: 1.5, skills: 0.6 },
       escape: 45,
       night: 1.5,
       boss: 1.6,
     },
     easy: {
-      expect: "Only very fast crashes end the run. Plenty of energy. Short monster effects.",
+      expect:
+        "No crash ends the run. Four stumbles in a row before you are caught. Plenty of energy, short monster effects.",
       reaction: 1.2,
       statusDur: 0.7,
       fronts: 0.75,
@@ -38676,14 +38707,15 @@ var Cs = ["story", "easy", "normal", "hard", "nightmare"],
       obstacles: { gap: 1.2, complex: 0.7 },
       route: { gap: 1.12, junction: 0.7, dead: 0.3, safeLanterns: !0 },
       monsters: { close: 0.8, aggression: 0.8, recover: 0.8, spawn: 1.25, chase: 0.97 },
-      collision: { hardWall: 16, hardObstacle: 15, danger: 1.1 },
+      collision: { hardWall: 16, hardObstacle: 15, danger: 1.1, soft: !0, graze: 0.3 },
       pickups: { energy: 1.15, skills: 0.85 },
       escape: 52,
       night: 1.15,
       boss: 1.2,
     },
     normal: {
-      expect: "Fast crashes end the run. One stumble is safe, two in a row and you are caught.",
+      expect:
+        "No crash ends the run. Three stumbles in a row before you are caught. Clean moves (dodges, slides, turns) shake off a pursuer faster.",
       reaction: 1,
       statusDur: 1,
       fronts: 1,
@@ -38697,28 +38729,29 @@ var Cs = ["story", "easy", "normal", "hard", "nightmare"],
       obstacles: { gap: 1, complex: 1 },
       route: { gap: 1, junction: 1, dead: 0.45, safeLanterns: !0 },
       monsters: { close: 1, aggression: 1, recover: 1, spawn: 1, chase: 1 },
-      collision: { hardWall: 13, hardObstacle: 12, danger: 1 },
+      collision: { hardWall: 13, hardObstacle: 12, danger: 1, soft: !0, graze: 0.24 },
       pickups: { energy: 1, skills: 1 },
       escape: 60,
       night: 1,
       boss: 1,
     },
     hard: {
-      expect: "Less time to react, more dead ends, quicker monsters, longer effects.",
+      expect:
+        "Two stumbles in a row and you are caught. Smarter monsters that predict your moves, more dead ends, longer effects.",
       reaction: 0.9,
       statusDur: 1.1,
       fronts: 1.2,
       name: "Hard",
-      desc: "Faster streets, more dead ends, monsters that never give up.",
+      desc: "Monsters that read your habits, more dead ends, tighter recovery. Mastery required.",
       challenge: "High",
       pips: 4,
       color: "#ff9a4a",
       mult: 1.4,
-      speed: { base: 1.08, max: 1.1, ramp: 1.2, perDay: 1.3 },
+      speed: { base: 1.05, max: 1.06, ramp: 1.1, perDay: 1.3 },
       obstacles: { gap: 0.85, complex: 1 },
       route: { gap: 0.88, junction: 1.2, dead: 0.55, safeLanterns: !0 },
       monsters: { close: 1.15, aggression: 1.25, recover: 1.25, spawn: 0.8, chase: 1.02 },
-      collision: { hardWall: 12, hardObstacle: 11, danger: 0.9 },
+      collision: { hardWall: 12, hardObstacle: 11, danger: 0.9, soft: !0, graze: 0.14 },
       pickups: { energy: 0.9, skills: 1.2 },
       escape: 66,
       night: 0.9,
@@ -38726,7 +38759,7 @@ var Cs = ["story", "easy", "normal", "hard", "nightmare"],
     },
     nightmare: {
       expect:
-        "Fastest streets, fewest safe paths, smartest hunters. Warnings stay on, never blind turns.",
+        "A head-on crash while something is closing in ends the run. Smartest hunters, fewest safe paths, more hazards. Warnings stay on, never blind turns.",
       reaction: 0.85,
       statusDur: 1.2,
       fronts: 1.35,
@@ -38736,11 +38769,11 @@ var Cs = ["story", "easy", "normal", "hard", "nightmare"],
       pips: 5,
       color: "#ff4a6a",
       mult: 2,
-      speed: { base: 1.15, max: 1.2, ramp: 1.4, perDay: 1.6 },
+      speed: { base: 1.1, max: 1.12, ramp: 1.25, perDay: 1.6 },
       obstacles: { gap: 0.72, complex: 1 },
       route: { gap: 0.78, junction: 1.4, dead: 0.7, safeLanterns: !0 },
       monsters: { close: 1.3, aggression: 1.5, recover: 1.5, spawn: 0.65, chase: 1.04 },
-      collision: { hardWall: 11, hardObstacle: 10, danger: 0.85 },
+      collision: { hardWall: 11, hardObstacle: 10, danger: 0.85, soft: "first", graze: 0.08 },
       pickups: { energy: 0.8, skills: 1.4 },
       escape: 72,
       night: 0.8,
@@ -39722,6 +39755,7 @@ var $E = {
       let e = D("#s-" + t);
       (e && e.classList.add("show"),
         (this.current = t),
+        document.body.classList.toggle("on-hud", t === "hud"),
         t === "stages" && this.renderStages(),
         t === "chars" && this.renderChars(),
         t === "records" && this.renderRecords(),
@@ -39789,9 +39823,9 @@ var $E = {
         let i = e.id === "kenta" && !O.data.unlocked.kenta,
           n = document.createElement("button");
         ((n.className = "char" + (O.data.hero === e.id ? " sel" : "") + (i ? " locked" : "")),
-          (n.innerHTML = `<img src="${cn[e.portrait] || ""}" alt=""><div class="info"><div class="nm">${i ? "???" : e.name}</div><div class="ds">${i ? "Clear Moonwell Canals to unlock." : e.title + ". " + e.blurb}</div>${O.data.hero === e.id ? '<span class="tag">SELECTED</span>' : i ? "" : '<span class="tag">TAP TO SELECT</span>'}</div>`),
+          (n.innerHTML = `<img src="${cn[e.portrait] || ""}" alt=""><div class="info"><div class="nm">${i ? "???" : e.name}</div><div class="ds">${i ? "Clear The River of Names to unlock." : e.title + ". " + e.blurb}</div>${O.data.hero === e.id ? '<span class="tag">SELECTED</span>' : i ? "" : '<span class="tag">TAP TO SELECT</span>'}</div>`),
           (n.onclick = () => {
-            if (i) return this.toast("Clear Moonwell Canals to unlock Kenta");
+            if (i) return this.toast("Clear The River of Names to unlock Kenta");
             ((O.data.hero = e.id), Lt(), G.sfx("sfx_click", 0.6), this.renderChars());
           }),
           t.appendChild(n));
@@ -40303,12 +40337,18 @@ var $E = {
             .map((s) => ({ n: s.n, d: Math.floor(s.d), out: s.out }))
             .concat([{ n: "YOU", d: Math.floor(t.distance), me: !0 }])
             .sort((s, a) => a.d - s.d);
-          D("#raceboard").innerHTML = n
-            .map(
-              (s, a) =>
-                `<div class="${s.me ? "me" : ""} ${s.out ? "out" : ""}"><span>${a + 1}. ${s.n}</span><span>${s.d}</span></div>`,
-            )
-            .join("");
+          let r = n.findIndex((s) => s.me),
+            o = (r + 1) % 100 > 10 && (r + 1) % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][(r + 1) % 10] || "th";
+          D("#raceboard").innerHTML =
+            `<div class="rk"><b>${r + 1}${o}</b> / ${n.length}</div>` +
+            n
+              .map((s, a) => [s, a])
+              .slice(Math.max(0, r - 1), r + 2)
+              .map(
+                ([s, a]) =>
+                  `<div class="${s.me ? "me" : ""} ${s.out ? "out" : ""}"><span>${a + 1}. ${s.n}</span><span>${s.d}</span></div>`,
+              )
+              .join("");
         });
     }
     retaliation(t) {
@@ -40537,6 +40577,7 @@ var $E = {
     }
     banner(t, e) {
       let i = performance.now();
+      if (t === this._banLast && i - this._banLastAt < 3500) return;
       if (!/CAPTURED|HARD IMPACT|STAGE CLEAR/.test(t) && this._banAt && i - this._banAt < 1200) {
         (clearTimeout(this._banQ),
           (this._banQ = setTimeout(() => this.banner(t, e), 1200 - (i - this._banAt) + 20)));
@@ -40544,6 +40585,8 @@ var $E = {
       }
       (clearTimeout(this._banQ),
         (this._banAt = i),
+        (this._banLast = t),
+        (this._banLastAt = i),
         this._capUntil &&
           this._capUntil > i &&
           (this._capUntil = Math.max(this._capUntil, i + 2400 + 2e3)),
@@ -40626,14 +40669,30 @@ var $E = {
       if (O.data.achievements[t]) return;
       ((O.data.achievements[t] = Date.now()), Lt());
       let e = ld.find((i) => i.id === t);
-      e && this.toast("\u2605 " + e.name + " \u2014 " + e.desc);
+      e &&
+        this.toast(
+          "\u2605 " + e.name + (this.current === "hud" ? "" : " \u2014 " + e.desc),
+        );
     }
     toast(t) {
-      let e = D("#toast");
-      ((e.textContent = t),
+      let e = D("#toast"),
+        i = (this._tq = this._tq || []);
+      if (e.classList.contains("show") || this._tBusy) {
+        i.length < 3 && !i.includes(t) && e.textContent !== t && i.push(t);
+        return;
+      }
+      ((this._tBusy = !0),
+        (e.textContent = t),
         e.classList.add("show"),
         clearTimeout(this._tt),
-        (this._tt = setTimeout(() => e.classList.remove("show"), 2600)));
+        (this._tt = setTimeout(() => {
+          (e.classList.remove("show"),
+            setTimeout(() => {
+              this._tBusy = !1;
+              let n = i.shift();
+              n && this.toast(n);
+            }, 450));
+        }, 2600)));
     }
     caption(t, e, i) {
       let n = D("#caption");
@@ -41420,8 +41479,8 @@ var Iy = Ft.streetHalfWidth,
   },
   Py = {
     story: { heat: 0.4, decay: 2.4, strikes: 4, near: 1.6 },
-    easy: { heat: 0.8, decay: 1.35, strikes: 3, near: 1.18 },
-    normal: { heat: 1, decay: 1, strikes: 2, near: 1 },
+    easy: { heat: 0.8, decay: 1.35, strikes: 4, near: 1.18 },
+    normal: { heat: 1, decay: 1, strikes: 3, near: 1 },
     hard: { heat: 1.15, decay: 0.8, strikes: 2, near: 0.92 },
     nightmare: { heat: 1.3, decay: 0.7, strikes: 2, near: 0.88 },
   },
@@ -41568,7 +41627,7 @@ function Ly(r40) {
         this.hasPursuers &&
         this.hasPursuers() &&
         !this.stage.calm &&
-        !(this.tutorial && this.tutorial.step < 4) &&
+        !(this.tutorial && this.tutorial.step < 7) &&
         !this.awakened &&
         !(this.dawnT > 0) &&
         !this.bossPhase &&
@@ -42544,6 +42603,10 @@ var km = class {
         this.initLoop(n),
         this.initChase(),
         this.initGloam(),
+        (this.tutorial =
+          this.mode === "stage" && this.stageIndex === 0 && !O.data.tutorialDone
+            ? { step: 0, t: 0, moved: 0, orbs: 0 }
+            : null),
         this.initRoute(),
         this.storyInit(),
         this.flowInit(),
@@ -42672,7 +42735,7 @@ var km = class {
           : 0,
         s = Math.min(i, t + this.distance * e + n);
       return (
-        this.tutorial && this.tutorial.step < 4 && (s *= 0.8),
+        this.tutorial && this.tutorial.step < 7 && (s *= 0.8),
         this.p.stumbleT > 0 && (s *= 0.55),
         this.p.knockT > 0 && (s *= 0.3),
         this.p.climbT > 0 && (s *= 0.55),
@@ -42834,7 +42897,7 @@ var km = class {
             ? ((this.p.dashT = this.hero.dashDuration),
               G.sfx("sfx_dash", 0.9),
               this.ui.speedLines(this.hero.dashDuration),
-              this.tutorial && this.tutorial.step === 3 && this.tutorialStep(4))
+              this.tutorial && this.tutorial.step === 5 && this.tutorialStep(6))
             : t === "burst"
               ? (this.doBurst(), Oi.fire("special"), this.anim && this.anim.event("burst"))
               : t === "dawn" &&
@@ -42882,6 +42945,7 @@ var km = class {
     tip(t, e, i, n = !1) {
       let s = O.data.tips || (O.data.tips = {});
       if (
+        this.tutorial ||
         s[t] ||
         this._tip === t ||
         (this._tip && this._tipUntil > this.time) ||
@@ -42920,13 +42984,18 @@ var km = class {
     tutorialStep(t) {
       let e = this.tutorial;
       if (!e) return;
-      ((e.step = t), (e.t = 0));
+      // Skip steps for moves the player has switched off in settings.
+      for (; (t === 3 && !this.moveOn("slide")) || (t === 6 && !this.moveOn("strikeBtn")); ) t++;
+      ((e.step = t), (e.t = 0), (e.done0 = e.turns = this.route ? this.route.turns : 0));
       let i = [
         ["Drag to Steer", "drag"],
         ["Collect Energy!", "orb"],
         ["Swipe Up to Jump!", "swipe"],
-        ["Tap DASH to Burst!", "dash"],
-        ["Avoid the Monsters!", "glow"],
+        ["Swipe Down to Slide!", "down"],
+        ["A corner is coming. Watch the arrow!", "turn"],
+        ["Tap DASH to Burst Ahead!", "dash"],
+        ["Tap STRIKE to Free the Hollow!", "strike"],
+        ["Avoid the Monsters! Move when they lunge", "glow"],
       ];
       if ((t < i.length && this.ui.prompt(i[t][0], i[t][1]), t === 1))
         for (let n = 0; n < 8; n++) this.orbs.spawn(this.p.x, 1, this.p.z - 18 - n * 2.4);
@@ -42937,29 +43006,82 @@ var km = class {
           this.obstacles.push(n),
           (e.barrier = n));
       }
-      (t === 3 && (this.meter = Math.max(this.meter, 30)),
-        t === 4 && (this.spawnStalker(!0), (this.spawnTimers.stalker = 6)),
-        t === 5 &&
-          (this.ui.prompt(null), (this.tutorial = null), (O.data.tutorialDone = !0), Lt()));
+      if (t === 3) {
+        let n = this.place("beam", 0, this.p.z - 28);
+        e.barrier = n;
+      }
+      if (
+        (t === 4 && ((e.assist = !1), (e.cued = !1), this.orbLine(this.p.x, this.p.z - 20, 6)),
+        t === 5 && (this.meter = Math.max(this.meter, 30)),
+        t === 6)
+      ) {
+        let n = this.lanterns.length;
+        (this.spawnLantern(), (e.lantern = this.lanterns.length > n ? this.lanterns[n] : null));
+        e.lantern &&
+          ((e.lantern.x = Math.max(-2.6, Math.min(2.6, this.p.x))),
+          (e.lantern.z = this.p.z - 30),
+          e.lantern.root.position.set(e.lantern.x, e.lantern.y, e.lantern.z));
+      }
+      (t === 7 && (this.spawnStalker(!0), (this.spawnTimers.stalker = 6)),
+        t >= 8 &&
+          (this.ui.prompt(null),
+          (this.tutorial = null),
+          (O.data.tutorialDone = !0),
+          Lt(),
+          // Ease into the chapter instead of releasing every held-back threat at once.
+          (this.frontT = Math.max(this.frontT || 0, 14)),
+          (this.spawnTimers.stalker = Math.max(this.spawnTimers.stalker, 7)),
+          (this.spawnTimers.moth = Math.max(this.spawnTimers.moth || 0, 10)),
+          (this.spawnTimers.lantern = Math.max(this.spawnTimers.lantern || 0, 12)),
+          (this.surgeT = Math.max(this.surgeT || 0, 12)),
+          (this.leadT = Math.max(this.leadT || 0, 8)),
+          (this._beatAt = this.time - 3),
+          this.ui.banner("YOU'RE READY!", "Run clean. Every stumble lets it catch up.")));
     }
     updateTutorial(t) {
       let e = this.tutorial;
-      e &&
-        ((e.t += t),
-        e.step === 0
-          ? ((e.moved += Math.abs(this.p.vx) * t), e.moved > 3 && e.t > 1 && this.tutorialStep(1))
-          : e.step === 1
-            ? (e.orbs >= 5 || e.t > 6) && this.tutorialStep(2)
-            : e.step === 2
-              ? e.barrier &&
-                e.barrier.position.z > this.p.z + 2 &&
-                (this.tipDone("jump"), this.tutorialStep(5))
-              : e.step === 3
-                ? (this.meter = Math.max(this.meter, 26))
-                : e.step === 4 && e.t > 4.5 && this.tutorialStep(5));
+      if (!e) return;
+      e.t += t;
+      let i = this.p,
+        n = e.step;
+      if (n === 0)
+        ((e.moved += Math.abs(i.vx) * t),
+          ((e.moved > 3 && e.t > 1) || e.t > 9) && this.tutorialStep(1),
+          e.t > 4.5 &&
+            !e.nag &&
+            ((e.nag = !0), this.ui.prompt("Drag left or right anywhere on the screen", "drag")));
+      else if (n === 1) (e.orbs >= 5 || e.t > 7) && this.tutorialStep(2);
+      else if (n === 2 || n === 3)
+        e.barrier &&
+          e.barrier.position.z > i.z + 2 &&
+          (this.tipDone(n === 2 ? "jump" : "slide"), this.tutorialStep(n + 1));
+      else if (n === 4) {
+        let s = this.route,
+          a = s && s.corners[s.seg];
+        if (!s) return this.tutorialStep(5);
+        if (s.turns > e.turns)
+          return (this.ui.pop("NICE TURN!", "cyan"), this.tipDone("turn"), this.tutorialStep(5));
+        if (e.assist) return e.t > 2 && this.tutorialStep(5);
+        let o = a && a.kind !== "bend" ? a.zc - i.z : -999;
+        (o > -(Se.cueAt || 30) &&
+          !e.cued &&
+          a &&
+          ((e.cued = !0),
+          this.ui.prompt(`Swipe ${a.kind === "L" ? "Left" : "Right"} to Turn!`, "turn" + a.kind)),
+          (i.knockT > 0 || e.t > 40) &&
+            ((e.assist = !0),
+            (e.t = 0),
+            this.ui.prompt("Swipe toward the arrow just before the corner", "turn")));
+      } else
+        n === 5
+          ? ((this.meter = Math.max(this.meter, 26)), e.t > 8 && this.tutorialStep(6))
+          : n === 6
+            ? (!e.lantern || e.lantern.dead || e.lantern.z > i.z + 2 || e.t > 9) &&
+              (e.lantern && e.lantern.dead && this.tipDone("strike"), this.tutorialStep(7))
+            : n === 7 && e.t > 7 && this.tutorialStep(8);
     }
     spawnPatterns() {
-      if (this.tutorial && this.tutorial.step < 4) {
+      if (this.tutorial && this.tutorial.step < 7) {
         this.nextPatternZ = Math.min(this.nextPatternZ, this.p.z - 40);
         return;
       }
@@ -43310,7 +43432,17 @@ var km = class {
       ((this.score += n), e && this.ui.pop(`${e} +${n}`, i));
     }
     bumpCombo(t = 1) {
-      ((this.combo += t),
+      // Recovery through skill: clean moves while something is closing in win back ground.
+      (t >= 1 &&
+        this.state === "run" &&
+        this.danger &&
+        this.danger.on &&
+        !this.sty &&
+        ((this.danger.t += 0.5 * Math.min(t, 2)),
+        (this.danger.d0 -= 6 * Math.min(t, 2)),
+        this.time - (this._shakeOffAt || -9) > 2.5 &&
+          ((this._shakeOffAt = this.time), this.ui.pop("SHAKING IT OFF", "cyan"))),
+        (this.combo += t),
         (this.comboT = Ft.comboTimeout),
         (this.maxCombo = Math.max(this.maxCombo, this.combo)));
     }
@@ -43326,9 +43458,20 @@ var km = class {
       let i = this.p;
       return i.invuln > 0 || i.dashT > 0 || i.iframe > 0 || this.dawnT > 0 || this.state !== "run"
         ? !1
-        : this.tutorial && this.tutorial.step < 4
+        : this.tutorial
           ? ((i.stumbleT = 0.5), (i.invuln = 0.6), this.player.play("hit", 0.08, { once: !0 }), !0)
           : ((e !== "hard" && this.tryShield()) || this.collide(t, e), !0);
+    }
+    scrape(t) {
+      let e = this.p;
+      ((this.combo = Math.floor(this.combo / 2)),
+        (e.stumbleT = Math.max(e.stumbleT, 0.25)),
+        this.addShake(0.18),
+        this.ui.pop("SCRAPE!", "bad"),
+        G.sfx("sfx_hit", 0.35, 1.3),
+        this.shards.burst(e.x, 0.9, e.z - 0.3, [16765040, 11184810], 8, 3),
+        this.gloamNotice && this.gloamNotice("scrape"),
+        this.anim && this.anim.event("stumble", { kind: "side", side: e.x > t.position.x ? 1 : -1 }));
     }
     obstacleSeverity(t, e) {
       let i = t.userData,
@@ -43608,8 +43751,10 @@ var km = class {
       if (
         this.beatIdx < s.length &&
         n >= s[this.beatIdx][0] * i &&
-        !(this.tutorial && this.tutorial.step < 5)
+        !this.tutorial &&
+        !(this.time - (this._beatAt || -99) < 7)
       ) {
+        this._beatAt = this.time;
         let [, o, l] = s[this.beatIdx++];
         (this.ui.caption(o, l), this.sty && this.storyBeat());
       }
@@ -43731,6 +43876,13 @@ var km = class {
             else if (e.dashT > 0 || this.dawnT > 0) {
               this.breakObstacle(i);
               continue;
+            } else if (
+              !n.hitDone &&
+              !n.overhead &&
+              this.D &&
+              a > n.hx + o * 0.7 - (this.D.collision.graze || 0)
+            ) {
+              ((n.hitDone = !0), this.scrape(i));
             } else if (!n.hitDone) {
               n.hitDone = !0;
               let c = this.obstacleSeverity(i, a);
@@ -43820,7 +43972,7 @@ var km = class {
     updatePursuers(t) {
       let e = this.p,
         i = this.glowK,
-        n = this.tutorial && this.tutorial.step < 4,
+        n = this.tutorial && this.tutorial.step < 7,
         s = this.stage.pursuers || {};
       if (!n && this.dawnT <= 0 && this.state === "run")
         for (let [l, c] of Object.entries(s)) {
@@ -46521,6 +46673,7 @@ var Dm = (r40) => document.querySelector(r40),
           );
         })),
         this.scroll.appendChild(e),
+        this.layoutBubbles(e, this.bubbles),
         requestAnimationFrame(() => {
           (e.classList.add("in"), this.scrollTo(e));
         }),
@@ -46529,6 +46682,37 @@ var Dm = (r40) => document.querySelector(r40),
         !0
       );
     }
+    // Phones are narrow: stack bubbles that would cover each other while they still fit in
+    // the panel; anything that still overlaps is faded out when the newer bubble appears.
+    bubRect(t) {
+      let e = t.parentElement;
+      return {
+        x: e.offsetLeft + t.offsetLeft - (/p-(t|b)(\s|$)/.test(t.className) ? t.offsetWidth / 2 : 0),
+        y: e.offsetTop + t.offsetTop,
+        w: t.offsetWidth,
+        h: t.offsetHeight,
+      };
+    }
+    bubHit(t, e) {
+      return t.x < e.x + e.w - 4 && e.x < t.x + t.w - 4 && t.y < e.y + e.h - 2 && e.y < t.y + t.h - 2;
+    }
+    layoutBubbles(t, e) {
+      let i = t.offsetHeight,
+        n = [];
+      for (let s of e) {
+        let a = /p-(tl|tr|t)(\s|$)/.test(s.className);
+        for (let o = 0; o < 4; o++) {
+          let l = this.bubRect(s),
+            c = n.find((u) => this.bubHit(l, this.bubRect(u)));
+          if (!c) break;
+          let h = this.bubRect(c),
+            u = a ? h.y - t.offsetTop + h.h + 6 : i - (h.y - t.offsetTop) + 6;
+          if (u + l.h > i + 10) break;
+          a ? (s.style.top = u + "px") : (s.style.bottom = u + "px");
+        }
+        n.push(s);
+      }
+    }
     scrollTo(t) {
       let e = t.offsetTop - Math.max(0, (this.scroll.clientHeight - t.offsetHeight) * 0.35);
       this.scroll.scrollTo({ top: e, behavior: O.data.settings.reduceFx ? "auto" : "smooth" });
@@ -46536,6 +46720,11 @@ var Dm = (r40) => document.querySelector(r40),
     showBubble() {
       if (!this.ch) return;
       let t = this.bubbles[this.bi];
+      if (t) {
+        let e = this.bubRect(t);
+        for (let i of this.scroll.querySelectorAll(".mh-b.in"))
+          i !== t && this.bubHit(e, this.bubRect(i)) && i.classList.add("past");
+      }
       t &&
         (t.classList.add("in"),
         this.bi++,
@@ -46771,6 +46960,7 @@ async function p1() {
       (window.__renderer = Fi),
       (window.__ui = Ht),
       (window.__gyro = vi),
+      (window.__storyP = () => go),
       (window.__audio = G)),
     xo(),
     y1(),
