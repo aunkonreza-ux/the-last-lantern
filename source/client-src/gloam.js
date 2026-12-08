@@ -85,7 +85,10 @@ export function installGloam(Game) {
   };
   // something it can feel: a mistake. kind: 'stumble' | 'scrape' | 'knock'
   P.gloamNotice = function (kind) {
-    const gl = this.gl; if (!gl || !this.gloamActive()) return;
+    if (this.aiNoise) this.aiNoise(this.p.x, kind === 'stumble' ? 1.2 : 0.7); // monsters hear it too (ai.js)
+    const gl = this.gl;
+    if (gl) gl.dX = this.p.x; // where it last heard you
+    if (!gl || !this.gloamActive()) return;
     gl.heat = clamp(gl.heat + (GLOAM[kind] || 0.2) * this.gloamCfg().heat, 0, 1);
     if (kind === 'stumble') { gl.stumbleZ = this.p.z; gl.inspect = true; }
     gl.calmT = 0;
@@ -142,7 +145,7 @@ export function installGloam(Game) {
       const lx = this.lead ? this.lead.x : p.x;
       g.shadow.scale.set(1.2 + gl.close * 0.8, L, 1); g.shadow.position.set(lx + Math.sin(this.time * 1.3) * 0.15, 0.04, bz - L / 2);
     }
-    if (chasing) {
+    if (chasing && !(this.leadLost > 0)) {
       gl.stepT -= dt;
       if (gl.stepT <= 0) {
         gl.stepT = stage === 'danger' ? rand(0.26, 0.34) : rand(0.38, 0.7) * (Math.random() < 0.15 ? 2.2 : 1); // irregular, then relentless
@@ -191,7 +194,9 @@ export function installGloam(Game) {
     let want;
     if (inspecting) want = -s.side * 0.6;
     else if (s.t < 2.4) want = Math.sin(s.t * 1.1) * 0.9 - s.side * 0.3; // scanning
-    else want = toYou * (this.glowK > 0.6 ? 1 : 0.7);                  // drawn to your light
+    // drawn to your light; with a dim lantern far away it looks where it last heard you
+    else want = this.glowK > 0.55 || dz < 26 || gl.stage === 'pursuit' || gl.stage === 'danger' ? toYou * (this.glowK > 0.6 ? 1 : 0.7)
+      : Math.atan2((gl.dX != null ? gl.dX : s.x) - s.x, Math.max(4, dz)) + Math.sin(s.t * 0.9) * 0.35;
     s.look += (want - s.look) * Math.min(1, dt * (s.t < 2.4 ? 1.6 : 3.2));
     g.neck.rotation.y = s.look; g.neck.rotation.z = Math.sin(s.t * 0.7) * 0.18; g.neck.rotation.x = inspecting ? 0.5 : 0;
     g.body.rotation.y = s.look * 0.35;

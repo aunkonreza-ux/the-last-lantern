@@ -443,12 +443,13 @@ export class UI {
     for (const id of ['dash', 'burst', 'dawn']) set('ab' + id, g.canUse(id), (v) => $('#ab-' + id).classList.toggle('ready', v));
     set('dawnlock', !!save.data.unlocked.dawn, (v) => $('#ab-dawn').classList.toggle('lock', !v));
     // pursuer radar + danger vignette
-    const ds = g.stalkers.filter((s) => s.state !== 'flee' && !s.dead && (exact || !s.lead)).map((s) => s.z - g.p.z).filter((d) => d > -1).sort((a, b) => a - b).slice(0, 4);
-    if (g.boss) ds.unshift(Math.max(0, g.boss.z - g.p.z - 4));
+    // each dot is [distance, awareness state]; the dot shows how aware that monster is
+    const ds = g.stalkers.filter((s) => s.state !== 'flee' && !s.dead && !s.hidden && (exact || !s.lead)).map((s) => [s.z - g.p.z, s.ai ? s.ai.st : 'alert']).filter((d) => d[0] > -1).sort((a, b) => a[0] - b[0]).slice(0, 4);
+    if (g.boss) ds.unshift([Math.max(0, g.boss.z - g.p.z - 4), 'alert']);
     const dots = this._dots || (this._dots = [...document.querySelectorAll('#radar .track i')]);
     set('radarOn', ds.length > 0, (v) => $('#radar').classList.toggle('on', v));
-    dots.forEach((d, i) => { if (i < ds.length) { d.style.display = 'block'; d.style.top = (100 - Math.max(0, Math.min(1, ds[i] / 26)) * 100) + '%'; } else d.style.display = 'none'; });
-    let danger = ds.length ? Math.max(0, 1 - ds[0] / 7) : 0;
+    dots.forEach((d, i) => { if (i < ds.length) { d.style.display = 'block'; d.style.top = (100 - Math.max(0, Math.min(1, ds[i][0] / 26)) * 100) + '%'; if (d.dataset.st !== ds[i][1]) d.dataset.st = ds[i][1]; } else d.style.display = 'none'; });
+    let danger = ds.length ? Math.max(0, 1 - ds[0][0] / 7) : 0;
     if (g.danger && g.danger.on) danger = Math.max(danger, 0.45 + Math.max(0, 1 - (g.pd - CHASE.dangerDist) / 4) * 0.35);
     if (save.data.settings.reduceFx) danger *= 0.4;
     set('danger', Math.round(danger * 20), (v) => $('#fx-danger').style.opacity = v / 20);

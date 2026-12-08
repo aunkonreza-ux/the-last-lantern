@@ -1,5 +1,5 @@
 // All tuning numbers live here. Stages, pursuers, abilities and heroes are data.
-export const VERSION = '3.5.2';
+export const VERSION = '3.6.0';
 
 export const TUNING = {
   fixedStep: 1 / 60,

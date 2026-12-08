@@ -229,7 +229,8 @@ export function installLoop(Game) {
         // ranged: hangs back and lobs ink where Suzu is heading
         if (s.z - p.z < 9) s.z += (this.runSpeed * 0.12) * dt;
         s.fireT -= dt * (this.songK ? this.songK() : 1);
-        if (s.fireT <= 0 && this.state === 'run' && !this.awakened) { s.fireT = rand(2.2, 3.4) / (1 + this.intensity * 0.5); const lead = (this.curSpeed || 10) * 1.1; this.dropAt(clamp(p.x + p.vx * 0.8 + rand(-0.6, 0.6), -HW + 0.8, HW - 0.8), p.z - lead, 1.1); s.char.play('cast', 0.1, { once: true }); }
+        // it only fires at what it can see, aimed at where it last saw you (ai.js)
+        if (s.fireT <= 0 && this.state === 'run' && !this.awakened && s.ai && s.ai.st === 'alert' && this.time - s.ai.seen < 0.5) { s.fireT = rand(2.2, 3.4) / (1 + this.intensity * 0.5); const lead = (this.curSpeed || 10) * 1.1; this.dropAt(clamp(s.ai.bx + s.ai.bvx * 0.8 + rand(-0.6, 0.6), -HW + 0.8, HW - 0.8), p.z - lead, 1.1); s.char.play('cast', 0.1, { once: true }); }
       } else if (s.kind === 'brute') {
         for (const o of this.obstacles) if (!o.userData.dead && Math.abs(o.position.z - s.z) < 1.2 && Math.abs(o.position.x - s.x) < o.userData.hx + 0.8) { this.breakObstacle(o, true); this.addShake(0.15); }
       }

@@ -14,6 +14,7 @@ import { installLoop, dressHero, lanternTint } from './gameloop.js';
 import { installChase, CHASE, OBST, STATUS } from './gamechase.js';
 import { installRoute, ROUTE, LAYER } from './route.js';
 import { installGloam } from './gloam.js';
+import { installAI } from './ai.js';
 import { HeroAnimator, BossAnimator, heroMaterials, heroDress, heroDressUpdate } from './anim.js';
 
 const HW = T.streetHalfWidth;
@@ -442,7 +443,7 @@ export class Game {
     for (const l of this.lanterns) {
       if (l.dead) continue;
       l.t += dt; const dz = p.z - l.z; // >0 ahead
-      if (dz > 0 && dz < 30) l.x += clamp(p.x - l.x, -1.7 * dt, 1.7 * dt);
+      if (dz > 3.5 && dz < 30) l.x += clamp(this.pastX(0.4)[1] - l.x, -1.5 * dt, 1.5 * dt); // follows where you were, so a late swerve beats it
       const glare = dz > 0 && dz < 9;
       l.eye.material.opacity = glare ? 0.7 + Math.sin(l.t * 20) * 0.3 : 0.6;
       l.root.position.set(l.x, l.y + Math.sin(l.t * 2.4) * 0.25, l.z);
@@ -463,7 +464,7 @@ export class Game {
       this.rainT = (this.rainT || 0) - dt;
       if (this.rainT <= 0) {
         this.rainT = every * rand(0.8, 1.2);
-        const x = clamp(p.x + p.vx * 0.9 + rand(-1, 1), -HW + 0.8, HW - 0.8), z = p.z - this.curSpeed * 1.1;
+        const x = clamp(p.x + this.pastX(0.2)[2] * 0.9 + rand(-1, 1), -HW + 0.8, HW - 0.8), z = p.z - this.curSpeed * 1.1;
         const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW.warm, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
         mesh.scale.set(1.6, 2.0, 1); mesh.position.set(x, 12, z);
         const marker = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 28), new THREE.MeshBasicMaterial({ color: 0xff4a6a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
@@ -893,6 +894,8 @@ export class Game {
       const dz = s.z - p.z; s.wob += dt;
       if (s.state === 'chase' || s.state === 'windup' || s.state === 'lunge' || s.state === 'recover') {
         this.steerStalker(s, dt, speed); if (s.dead) continue;
+      } else if (s.state === 'astray') {
+        this.aiAstray(s, dt, speed); if (s.dead) continue; // took the wrong branch at a junction
       } else if (s.state === 'stun') {
         s.t -= dt; s.z -= speed * 0.35 * dt; s.fall = (s.fall || 0) * Math.exp(-dt * 1.5);
         if (s.t <= 0) { s.state = 'chase'; s.fall = 0; s.char.play('run', 0.2, { speed: 1.1 }); }
@@ -903,7 +906,7 @@ export class Game {
       }
       this.updateActorRoute(s, dt);
       s.char.root.position.set(s.x, (s.y || 0) + (s.hover ? s.hover + Math.sin(s.wob * 3) * 0.12 : 0), s.z);
-      s.char.root.rotation.y = s.yawOff || 0;
+      s.char.root.rotation.y = (s.yawOff || 0) - (s.ai ? s.ai.face * 0.8 : 0); // turns its head where it is looking
       if (s.kind === 'brute' && s.state === 'chase' && (s.stepT = (s.stepT || 0) - dt) <= 0) { s.stepT = 0.42; const d = s.z - p.z; if (d < 14 && d > 0) { audio.sfx('sfx_hit', 0.25 * (1 - d / 14), 0.42); this.addShake(0.06 * (1 - d / 14)); } }
       s.char.root.rotation.x = s.state === 'stun' ? -(s.fall || 0) : 0;
       s.char.root.rotation.z = s.state === 'chase' ? clamp(-(s.vx || 0) * 0.03, -0.3, 0.3) : 0;
@@ -917,8 +920,17 @@ export class Game {
       const dz = p.z - m.z; // >0 while moth is ahead
       if (!m.passed) {
         const closing = speed + 9; const tt = Math.max(0.15, dz / closing);
-        const lead = p.x + p.vx * Math.min(0.6, tt);
-        m.x += clamp((lead - m.x) / tt, -14, 14) * dt;
+        // it re-aims a few times a second, then commits to a straight dive you can sidestep
+        if (!m.lock) {
+          m.aT = (m.aT || 0) - dt;
+          if (m.aT <= 0 || m.ax == null) {
+            m.aT = 0.12;
+            const [, hx, hvx] = this.pastX(0.1);
+            m.ax = clamp(hx + hvx * Math.min(0.35, tt) * (0.45 + 0.35 * this.aiCfg().predict), -HW + 0.4, HW - 0.4);
+          }
+          if (tt < 0.45 * this.aiCfg().commit) { m.lock = true; m.lvx = clamp((m.ax - m.x) / tt, -11, 11); audio.sfx('sfx_hiss', 0.22, 1.8); }
+        }
+        m.x += (m.lock ? m.lvx : clamp((m.ax - m.x) / tt, -11, 11)) * dt;
         m.y += ((1.1) - m.y) / Math.max(0.2, tt) * dt;
         m.z += 9 * dt * this.songK();
         if (dz < -1) m.passed = true;
@@ -1136,3 +1148,4 @@ installLoop(Game);
 installChase(Game);
 installRoute(Game);
 installGloam(Game);
+installAI(Game);

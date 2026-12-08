@@ -213,6 +213,7 @@ export function installRoute(Game) {
     p.targetX = clamp(p.x, -HW + 0.45, HW - 0.45); if (this.input) { this.input.startX = this.input.lastX || this.input.startX; this.input.startPX = p.targetX; }
     if (c.kind === 'bend') return;
     R.turns++;
+    this.aiTurned(c, dir); // monsters that saw the turn remember it
     audio.sfx('sfx_dash', 0.55, 0.85); this.shards.burst(p.x, 0.15, p.z, [0xd8c8b0, 0xffffff], 10, 3);
     if (Math.abs(x2) > HW - 0.45) { this.wallHit('corner', 'light'); p.x = clamp(p.x, -HW + 0.5, HW - 0.5); }
     else if (!this.autopilot() && !R.assisted) { const clean = Math.abs(x2) < 1.4; this.addScore(clean ? 120 : 60, clean ? 'CLEAN TURN' : 'TURN', clean ? 'cyan' : ''); this.bumpCombo(clean ? 2 : 1); }
@@ -225,7 +226,7 @@ export function installRoute(Game) {
       setTimeout(() => { if (this.route !== R) return; for (const o of c.objs) if (o.userData.branch === other) this.scene.remove(o); for (const it of pool.items) if (it.alive && it.z <= c.zc && it.z >= c.zc - ROUTE.branchLen - 6) it.alive = false; }, 2500);
     }
     // phantoms reappear around the corner; clumsy chasers can skid into the wall (handled per enemy)
-    for (const s of this.stalkers) if (s.kind === 'spitter' && !s.dead && s.state === 'chase' && s.z - p.z > 7) { s.z = p.z + 6.5; s.x = rand(-1, 1); this.shards.burst(s.x, 1, s.z, [0xb07aff, 0x2a0a3a], 12, 4); }
+    for (const s of this.stalkers) if (s.kind === 'spitter' && !s.dead && s.state === 'chase' && s.z - p.z > 7 && s.ai && this.time - s.ai.seen < 1.5) { s.z = p.z + 6.5; s.x = rand(-1, 1); this.shards.burst(s.x, 1, s.z, [0xb07aff, 0x2a0a3a], 12, 4); }
   };
   // light: stumble; medium: hit the wall and recoil; heavy: knocked down; hard: the run ends
   P.wallHit = function (kind, level) {
@@ -324,7 +325,8 @@ export function installRoute(Game) {
     if (s.seg != null && seg > s.seg) {
       const cc = R.corners[seg - 1]; const phi = phiOf(cc) || 0;
       s.yawOff = (s.yawOff || 0) - phi;
-      if (cc.kind !== 'bend' && s.state === 'chase' && !s.lead) {
+      // a monster that did not see your turn may take the wrong branch (ai.js)
+      if (!(s.state === 'chase' && this.aiJunction(s, cc)) && cc.kind !== 'bend' && s.state === 'chase' && !s.lead) {
         const skid = s.kind === 'brute' ? 0.6 : s.kind === 'runner' ? 0.35 : 0;
         if (Math.random() < skid) { s.state = 'stun'; s.t = 1.1; s.fall = 0.5; s.char.play('hit', 0.04, { once: true }); this.shards.burst(s.x, 1, s.z, [0xaaaaaa, 0x1a0a2a], 14, 5); audio.sfx('sfx_hit', 0.5, 0.7); this.addScore(250, 'IT HIT THE WALL', 'gold'); this.bumpCombo(2); }
         if (s.kind === 'elite') { s.z -= 2.5; } // takes the inside line
