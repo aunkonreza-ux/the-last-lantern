@@ -3,7 +3,7 @@ import { applyDifficulty, diffOf, DIFF_ORDER } from './difficulty.js';
 import { Boards } from './boards.js';
 import { haptics } from './haptics.js';
 import { gyro } from './gyro.js';
-import { TUNING as T, ABILITIES, HEROES, STAGES, SURVIVAL, STYLE, RANKS } from './config.js';
+import { TUNING as T, ABILITIES, HEROES, STAGES, SURVIVAL, STYLE, RANKS, capRank } from './config.js';
 import { World, makeObstacle, OrbPool, GLOW } from './world.js';
 import { makeCharacter, cloneStatic, toonMaterial, setOutlines, outlineState } from './assets.js';
 import { audio } from './audio.js';
@@ -118,6 +118,7 @@ export class Game {
     this.distance = 0; this.time = 0; this.score = 0; this.meter = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0;
     this.nearMisses = 0; this.shatters = 0; this.orbCount = 0; this.fullGlowT = 0; this.dawnShatters = 0; this.slowT = 0;
     this.dawnT = 0; this.cutinT = 0; this.endT = 0;
+    this.timers = [];
     this.p = { x: 0, y: 0, z: 0, vy: 0, vx: 0, targetX: 0, knockT: 0, climbT: 0, invuln: 0, dashT: 0, stumbleT: 0, slideT: 0, rollT: 0, rollCD: 0, vaultT: 0, holdT: 0, iframe: 0 };
     this.obstacles = []; this.stalkers = []; this.moths = []; this.lanterns = []; this.rain = []; this.rings = []; this.boss = null; this.bossPhase = false; this.sealed = false; this.sunrise = false;
     this.spawnTimers = { stalker: 4, moth: 6, lantern: 7 };
@@ -163,6 +164,7 @@ export class Game {
   }
 
   cleanup() {
+    this.timers = []; // nothing scheduled by the last run may fire in the next one
     for (const d of this.dying || []) this.scene.remove(d.root); this.dying = [];
     const rm = (o) => o && this.scene.remove(o.root || o);
     if (this.player) rm(this.player);
@@ -573,7 +575,7 @@ export class Game {
   enterPhase(i) {
     const ph = this.stage.boss.phases[i]; if (!ph) return;
     if (ph.sky && i > 0) { this.world.setSky(ph.sky); this.ui.flash('white'); }
-    ph.lines.forEach(([who, text], k) => setTimeout(() => this.state === 'run' && this.ui.caption(who, text), 1400 + k * 3800));
+    ph.lines.forEach(([who, text], k) => this.after(1.4 + k * 3.8, () => this.state === 'run' && this.ui.caption(who, text)));
   }
   startWalk() {
     // Final phase: Suzu puts her power away and walks to her sister.
@@ -582,7 +584,7 @@ export class Game {
     this.ui.banner('LOWER YOUR LIGHT', 'Don\'t fight back. Just reach her.');
     this.ui.abilitiesSealed(true);
     const lines = [['Suzu', 'You don\'t have to protect me anymore.'], ['Hikari', 'I don\'t know how to stop.'], ['Suzu', 'Then let me show you how to walk beside me instead.']];
-    lines.forEach(([who, text], k) => setTimeout(() => this.boss === b && this.ui.caption(who, text), 2600 + k * 3600));
+    lines.forEach(([who, text], k) => this.after(2.6 + k * 3.6, () => this.boss === b && this.ui.caption(who, text)));
     audio.playMusic('mus_hikari');
   }
   endWalk() {
@@ -594,7 +596,18 @@ export class Game {
     for (const s of this.stalkers) this.shatterStalker(s);
     for (const l of this.lanterns) if (!l.dead) this.freeLantern(l);
     audio.playMusic('mus_sunrise');
-    setTimeout(() => this.state === 'run' && this.clear(), 1600);
+    this.after(1.6, () => this.state === 'run' && this.clear());
+  }
+
+  // Run-time timers: counted in game time, so they freeze while paused and are dropped when the
+  // run ends or restarts (setTimeout kept running through pauses and leaked into the next run).
+  after(sec, fn) { (this.timers || (this.timers = [])).push({ at: this.time + sec, fn }); }
+  runTimers() {
+    const ts = this.timers; if (!ts || !ts.length) return;
+    const due = []; this.timers = [];
+    for (const t of ts) (t.at <= this.time ? due : this.timers).push(t);
+    due.sort((a, b) => a.at - b.at);
+    for (const t of due) t.fn();
   }
 
   // ---------------- scoring ----------------
@@ -684,6 +697,7 @@ export class Game {
     const ts = this.cine ? 0.3 : this.state === 'cutin' ? 0.06 : this.state === 'dying' ? 0.35 : (this.slowT > 0 ? 0.35 : 1);
     dt *= ts;
     this.time += dt;
+    this.runTimers();
     const p = this.p;
 
     if (this.state === 'run' || this.state === 'cutin') {
@@ -1009,7 +1023,7 @@ export class Game {
         if (b.slamT <= 0 && this.state === 'run' && this.dawnT <= 0) {
           b.slamT = this.stage.boss.slamEvery * rand(0.85, 1.15) * (b.hp === 1 ? 0.75 : 1) * (this.D ? this.D.boss : 1);
           b.char.play('slam', 0.1, { once: true, speed: 1.4 }); b.anim && b.anim.event('slam');
-          setTimeout(() => { if (this.boss === b && this.state === 'run') { this.spawnRing(b); b.char.play('run', 0.3, { speed: 0.9 }); } }, this.sty ? 800 : 450);
+          this.after(this.sty ? 0.8 : 0.45, () => { if (this.boss === b && this.state === 'run') { this.spawnRing(b); b.char.play('run', 0.3, { speed: 0.9 }); } });
           if (this.stage.boss.ring !== 'gap') this.ui.warn('jump');
         }
       }
@@ -1077,14 +1091,14 @@ export class Game {
       for (const r of this.rings) { r.dead = true; this.scene.remove(r.mesh); }
       if (b.hp > 0) {
         if (B.phases) this.enterPhase(B.hp - b.hp);
-        else if (B.cracks && B.cracks[B.hp - b.hp - 1]) { const [who, text] = B.cracks[B.hp - b.hp - 1]; setTimeout(() => this.ui.caption(who, text), 600); }
+        else if (B.cracks && B.cracks[B.hp - b.hp - 1]) { const [who, text] = B.cracks[B.hp - b.hp - 1]; this.after(0.6, () => this.ui.caption(who, text)); }
       } else if (B.final) {
-        setTimeout(() => { if (this.boss === b) this.startWalk(); }, 900);
+        this.after(0.9, () => { if (this.boss === b) this.startWalk(); });
       } else {
         this.defeatAnim(b); this.shards.burst(b.x, 2, b.z, [0xffffff, 0xfff2c0, 0x9ff6ff], 80, 12); this.boss = null;
         this.addScore(5000, 'SONG FINISHED', 'gold');
         if (B.cracks) { const last = B.cracks[B.cracks.length - 1]; this.ui.caption(last[0], last[1]); }
-        setTimeout(() => this.state === 'run' && this.clear(), 900);
+        this.after(0.9, () => this.state === 'run' && this.clear());
       }
     }
   }
@@ -1144,7 +1158,7 @@ export class Game {
     const par = this.mode === 'survival' ? SURVIVAL.par : this.stage.par;
     const score = Math.round(this.score);
     let rank = 'D'; for (const [l, k] of RANKS) if (score >= par * k) { rank = l; break; }
-    if (!cleared && this.mode === 'stage' && rank !== 'D') rank = 'C' > rank ? rank : rank; // failed runs keep rank
+    rank = capRank(rank, cleared, this.mode); // a failed chapter can earn at most C
     const prev = save.data.best[id] || 0; const isPB = score > prev;
     if (isPB) save.data.best[id] = score;
     save.data.stats.bestDistance = Math.max(save.data.stats.bestDistance, Math.round(this.distance));

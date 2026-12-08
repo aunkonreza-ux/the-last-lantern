@@ -1,5 +1,5 @@
 // All tuning numbers live here. Stages, pursuers, abilities and heroes are data.
-export const VERSION = '3.12.0';
+export const VERSION = '3.13.0';
 
 export const TUNING = {
   fixedStep: 1 / 60,
@@ -155,6 +155,8 @@ export const ACHIEVEMENTS = [
 ];
 
 export const RANKS = [ ['S', 1.0], ['A', 0.75], ['B', 0.5], ['C', 0.25], ['D', 0] ];
+// A failed chapter run is capped at C (S, A and B need a clear). Endless modes have no cap.
+export function capRank(rank, cleared, mode) { return !cleared && mode === 'stage' && (rank === 'S' || rank === 'A' || rank === 'B') ? 'C' : rank; }
 export const STYLE = [ ['D', 0], ['C', 3], ['B', 8], ['A', 15], ['S', 25], ['SS', 40] ];
 
 export const QUALITY = {
