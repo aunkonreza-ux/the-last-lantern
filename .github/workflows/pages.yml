@@ -21,7 +21,7 @@ jobs:
           mkdir -p site
           if [ "$URL" = "repo" ]; then
             # Game files are committed in the repo itself: publish them as they are.
-            rsync -a --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site ./ site/
+            rsync -a --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site --exclude source ./ site/
             echo "Publishing game files from the repo (version $SUM)"
           else
             curl -sSfL -o site.tar.gz "$URL"
@@ -32,7 +32,7 @@ jobs:
       - name: Keep a copy of the game files in the repo
         run: |
           set -e
-          rsync -a --delete --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site site/ ./
+          rsync -a --delete --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site --exclude source site/ ./
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A; git diff --cached --quiet || git commit -m "Game files from release.txt"; git push
       - uses: actions/configure-pages@v5
