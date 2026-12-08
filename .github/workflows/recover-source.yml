@@ -1,0 +1,24 @@
+# One-time job: copies the original client-src (v3.5.2) from the owner's Higgsfield
+# storage into source/ on this branch. Remove this file once source/ exists.
+name: Recover original source (one-time)
+on:
+  push:
+    branches: [phase-a/source-recovery]
+    paths: ['.github/workflows/recover-source.yml']
+permissions:
+  contents: write
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download, verify and unpack
+        run: |
+          set -e
+          if [ -d source ]; then echo "source/ already present"; exit 0; fi
+          curl -sSfL -o src.tgz "https://d2ol7oe51mr4n9.cloudfront.net/user_3Mn9qQQOdrhfmxBSKfxRuC5NlP1/9aea5766-6434-411e-acbc-6482f71b4732.tar"
+          echo "a67af1529d936d8c648e6239c9215d4b3528c1b52778418b97610b7b285d8131  src.tgz" | sha256sum -c -
+          mkdir source && tar xzf src.tgz -C source && rm src.tgz
+          find source -type f | sort
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source && git commit -m "Recover original client-src (v3.5.2) from the Higgsfield site" && git push
