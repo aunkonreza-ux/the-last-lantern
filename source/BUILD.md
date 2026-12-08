@@ -1,5 +1,24 @@
 # Game source (v3.12.0)
 
+## Building (since Stage 0)
+
+The live site is built from this source by CI. Nothing built is committed any more.
+
+```sh
+npm ci
+npm run build        # dist/: game.js from client-src, static files from the repo root, list.json, sw.js
+npm test             # unit tests (save v2, rank cap, auto quality, service worker)
+npm run test:browser # headless Chrome: smoke, save, run lifecycle (Playwright)
+npm run bot          # 360-run bot playtest compared with the 3.12.0 baseline (test/bot/)
+npm run serve        # http://localhost:8081/ (add ?debug=1 for the debug overlay)
+```
+
+`tools/build.mjs` replaces `client-src/build.mjs` (kept for reference; it has hard-coded paths
+from the old sandbox). `.github/workflows/pages.yml` builds, tests and publishes `dist/` on every
+push to main; `.github/workflows/ci.yml` runs the same tests plus the bot comparison on pull requests.
+The 3.12.0 release as it was shipped (hand-built `game.js`) is commit b80e15a, tagged `v3.12.0`.
+
+
 `client-src/` is the original modular source of the game, recovered from the
 Higgsfield site "lanternfall-run" (app/client-src) at version 3.5.2.
 Versions 3.6.0 to 3.12.0 had been patched straight into the built `game.js`;

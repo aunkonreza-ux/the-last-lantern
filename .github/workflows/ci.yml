@@ -1,0 +1,35 @@
+name: Test
+# Pull requests: build from source, run unit and browser tests, then the bot playtest comparison
+# against the 3.12.0 baseline (Gate 0). Run it by hand to re-check any branch.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:browser
+      - name: Bot playtest (360 runs) compared with 3.12.0
+        run: |
+          node test/bot/sweep.mjs dist bot.jsonl 4
+          node test/bot/compare.mjs test/bot/baseline-3.12.0.jsonl bot.jsonl | tee bot-compare.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-playtest
+          path: |
+            bot.jsonl
+            bot-compare.txt
+          if-no-files-found: ignore

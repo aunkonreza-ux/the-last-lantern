@@ -1,48 +1,37 @@
-name: Publish game to GitHub Pages
+name: Build, test and publish the game
+# Every push to main builds game.js from source/client-src, runs the tests, and publishes dist/
+# to GitHub Pages. Built files are no longer committed to the repository.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/pages.yml', 'release.txt']
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 concurrency: { group: pages, cancel-in-progress: false }
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Fetch the built game and check it
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: Browser tests
         run: |
-          set -e
-          URL=$(sed -n 1p release.txt); SUM=$(sed -n 2p release.txt)
-          mkdir -p site
-          if [ "$URL" = "repo" ]; then
-            # Game files are committed in the repo itself: publish them as they are.
-            rsync -a --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site --exclude source ./ site/
-            echo "Publishing game files from the repo (version $SUM)"
-          else
-            curl -sSfL -o site.tar.gz "$URL"
-            echo "$SUM  site.tar.gz" | sha256sum -c -
-            tar xzf site.tar.gz -C site && rm site.tar.gz
-          fi
-          touch site/.nojekyll
-      - name: Keep a copy of the game files in the repo
-        run: |
-          set -e
-          rsync -a --delete --exclude .git --exclude .github --exclude release.txt --exclude README.md --exclude site --exclude source site/ ./
-          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A; git diff --cached --quiet || git commit -m "Game files from release.txt"; git push
+          npx playwright install --with-deps chromium
+          npm run test:browser
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
-        with: { path: site }
+        with: { path: dist }
   deploy:
-    needs: publish
+    needs: build
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
-      - run: sleep 15
       - id: deploy
         uses: actions/deploy-pages@v4

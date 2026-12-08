@@ -1,0 +1,19 @@
+{
+  "name": "the-last-lantern",
+  "version": "3.13.0",
+  "private": true,
+  "type": "module",
+  "description": "The Last Lantern: browser game. Builds dist/ from source/client-src and the static files at the repo root.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test \"test/unit/*.test.mjs\"",
+    "test:browser": "node --test --test-concurrency=1 \"test/browser/*.test.mjs\"",
+    "serve": "node test/bot/serve.mjs dist 8081",
+    "bot": "node test/bot/sweep.mjs dist bot.jsonl 4 && node test/bot/compare.mjs test/bot/baseline-3.12.0.jsonl bot.jsonl"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "playwright": "1.63.0",
+    "three": "0.170.0"
+  }
+}
