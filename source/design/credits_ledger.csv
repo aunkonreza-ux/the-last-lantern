@@ -1,0 +1,20 @@
+item,job_ids,quoted_credits
+wave1 images x11 (5 char concepts / 2 prop concepts / sky1 / ground1 / facade1 / keyart v1),batch,16.5
+m_suzu image_to_3d rigged+RunFast,3c9d31fc-fcfc-42e1-8caa-168f11b61cfd,38
+m_stalker image_to_3d rigged+RunFast,e08a7c48-74eb-4ceb-9dfc-88d8ad3ee6f2,38
+m_lantern static prop,e18a4a9c-d7e3-4685-9c27-35f5a5482176,30
+m_crates static prop,64af7555-c28e-4f2b-95df-226670698601,30
+m_stalker extra clip Hit(174),725cd534-da26-4f02-b506-9617a552f7cd,8
+wave2 images x18,batch,27
+audio: 3 music + 8 sfx,batch,9.5
+logo background removal,b47d9c21-dc1a-40a9-aa44-18eef9b3ac56,0
+m_suzu extra clips Idle/Jump_Run/Hit_Running/Victory/Cast (5x8),cb2dc3bd 4c000d00 e9f15a53 98718f96 aa17b3ef,40
+m_kenta image_to_3d rigged+RunFast,c10fa6c6-26a1-4bd4-a9ba-888a222d014f,38
+m_warden image_to_3d rigged+RunFast,4e08f19f-35bf-4d43-b7d1-3cb2e30f0ec1,38
+m_moth static,ae669c70-b84e-4dd3-ae30-25e41b311620,30
+m_bamboo static,f242b9b2-61e7-4bea-b6ca-7c9b014662c5,30
+m_gear static,555f163d-92f6-4ffb-a152-be41a7de9997,30
+m_kenta extra clips Idle/Jump_Run/Hit_Running/Victory_Fist_Pump/Cast (5x8),70d454ca a2e6a355 8692eefb 97259301 b9edb972,40
+m_warden extra clips Ground_Slam/Hit (2x8),e8575844 8ac1ef90,16
+v1.3 story images x8,4f968e7e 832a0a38 6ca99ca2 f9d293bd 8804a23f 00522efe 401d32b5 0acc1054,12
+v1.3 story music 60s,e0cff32f-5e02-4285-95c2-da873b7f8db7,3.75

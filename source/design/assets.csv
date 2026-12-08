@@ -1,0 +1,123 @@
+id,type,description,source,tool_model,credits,licence,file_in_game
+c_suzu,image,Suzu A-pose concept (input for 3D),generated in this run,Nano Banana 2,1.5,Generated on owner's Higgsfield account,(source only)
+c_kenta,image,Kenta A-pose concept,generated,Nano Banana 2,1.5,Generated,(source only)
+c_stalker,image,Inkstalker concept,generated,Nano Banana 2,1.5,Generated,(source only)
+c_warden,image,Gloam Warden concept,generated,Nano Banana 2,1.5,Generated,(source only)
+c_moth,image,Veil Moth concept,generated,Nano Banana 2,1.5,Generated,(source only)
+c_lantern,image,Lantern post concept,generated,Nano Banana 2,1.5,Generated,(source only)
+c_crates,image,Market crates concept,generated,Nano Banana 2,1.5,Generated,(source only)
+c_bamboo,image,Bamboo barricade concept,generated,Nano Banana 2,1.5,Generated,(source only)
+c_gear,image,Fallen clock gear concept,generated,Nano Banana 2,1.5,Generated,(source only)
+sky1,image,Stage 1 dusk sky panorama,generated,Nano Banana 2,1.5,Generated,assets/tex/sky1.jpg + ui/card_sky1.jpg + ui/cover.jpg
+sky2,image,Stage 2 moonlit sky panorama,generated,Nano Banana 2,1.5,Generated,assets/tex/sky2.jpg + ui/card_sky2.jpg
+sky3,image,Stage 3 storm sky panorama,generated,Nano Banana 2,1.5,Generated,assets/tex/sky3.jpg + ui/card_sky3.jpg
+ground1,image,Cobblestone street texture,generated,Nano Banana 2,1.5,Generated,assets/tex/ground1.jpg
+facade1,image,Lantern-market house wall texture,generated,Nano Banana 2,1.5,Generated,assets/tex/facade1.jpg
+ground2,image,Boardwalk planks texture,generated,Nano Banana 2,1.5,Generated,assets/tex/ground2.jpg
+wall2,image,Bamboo wall texture,generated,Nano Banana 2,1.5,Generated,assets/tex/wall2.jpg
+ground3,image,Bronze bridge plating texture,generated,Nano Banana 2,1.5,Generated,assets/tex/ground3.jpg
+wall3,image,Clocktower wall texture,generated,Nano Banana 2,1.5,Generated,assets/tex/wall3.jpg
+keyart_v1,image,Key art first attempt (had invented text; discarded),generated,Nano Banana 2,1.5,Generated,(not used)
+keyart,image,Title/menu key art,generated,Nano Banana 2,1.5,Generated,assets/ui/keyart.jpg
+logo,image,LANTERNFALL title logo,generated,Nano Banana 2,1.5,Generated,assets/ui/logo.png
+logo_cutout,image,Logo background removal,generated,Image Background Remover,1,Generated,assets/ui/logo.png
+icon,image,App icon,generated,Nano Banana 2,1.5,Generated,icons/*.png
+p_suzu..p_warden,image,5 anime portraits (Suzu / Kenta / Inkstalker / Veil Moth / Gloam Warden),generated,Nano Banana 2,7.5,Generated,assets/ui/p_*.jpg
+cut_suzu / cut_kenta,image,2 Dawnbreak cut-in panels,generated,Nano Banana 2,3,Generated,assets/ui/cut_*.jpg
+cover,image,Share/cover image (composited from sky1 + logo + Suzu portrait),code (ImageMagick),-,0,Made in this run,assets/ui/cover.jpg
+m_suzu,3d,Suzu rigged textured GLB + RunFast,generated,Image to 3D (Meshy),38,Generated,assets/models/suzu.glb
+m_suzu_clips,3d,Suzu clips Idle / Jump_Run / Hit_in_Back_While_Running / Victory_Cheer / Charged_Spell_Cast,generated,3D Rigging,40,Generated,assets/models/suzu.glb
+m_kenta,3d,Kenta rigged textured GLB + RunFast,generated,Image to 3D (Meshy),38,Generated,assets/models/kenta.glb
+m_kenta_clips,3d,Kenta clips Idle / Jump_Run / Hit_in_Back_While_Running / Victory_Fist_Pump / Charged_Spell_Cast,generated,3D Rigging,40,Generated,assets/models/kenta.glb
+m_stalker,3d,Inkstalker rigged GLB + RunFast,generated,Image to 3D (Meshy),38,Generated,assets/models/stalker.glb
+m_stalker_clip,3d,Inkstalker clip Face_Punch_Reaction (stun),generated,3D Rigging,8,Generated,assets/models/stalker.glb
+m_warden,3d,Gloam Warden rigged GLB + RunFast,generated,Image to 3D (Meshy),38,Generated,assets/models/warden.glb
+m_warden_clips,3d,Warden clips Charged_Ground_Slam / Face_Punch_Reaction,generated,3D Rigging,16,Generated,assets/models/warden.glb
+m_moth,3d,Veil Moth static GLB (animated in code),generated,Image to 3D (Meshy),30,Generated,assets/models/moth.glb
+m_lantern,3d,Lantern post static GLB,generated,Image to 3D (Meshy),30,Generated,assets/models/lantern.glb
+m_crates,3d,Market crates static GLB,generated,Image to 3D (Meshy),30,Generated,assets/models/crates.glb
+m_bamboo,3d,Bamboo barricade static GLB,generated,Image to 3D (Meshy),30,Generated,assets/models/bamboo.glb
+m_gear,3d,Clock gear static GLB,generated,Image to 3D (Meshy),30,Generated,assets/models/gear.glb
+mus_menu,audio,Menu theme 40s loop,generated,Text to Music (sonilo),2.5,Generated,assets/audio/mus_menu.m4a
+mus_game,audio,Chase theme 30s loop,generated,Text to Music (sonilo),1.88,Generated,assets/audio/mus_game.m4a
+mus_boss,audio,Boss theme 30s loop,generated,Text to Music (sonilo),1.88,Generated,assets/audio/mus_boss.m4a
+sfx x8,audio,orb / dash / burst / dawn / hit / near-miss / click / hiss,generated,Sound Effects (mirelo),3,Generated,assets/audio/sfx_*.mp3
+three,code,Three.js r170 (bundled into game.js),open source,npm three,0,MIT licence,game.js
+code_world,code,Buildings / roofs / curbs / rope barriers / orbs / particles / outlines / toon shading / UI,code,written in this run,0,Made in this run,game.js + style.css
+st_pro1,image,Story: prologue memory of the two sisters lighting a lantern,generated,Nano Banana 2,1.5,Generated,assets/story/st_pro1.jpg
+st_pro2,image,Story: endless dusk and the Clockspire,generated,Nano Banana 2,1.5,Generated,assets/story/st_pro2.jpg
+st_mem,image,Story: Suzu holding a memory lantern,generated,Nano Banana 2,1.5,Generated,assets/story/st_mem.jpg
+st_kenta,image,Story: Kenta on the canal bridge with the ribbon,generated,Nano Banana 2,1.5,Generated,assets/story/st_kenta.jpg
+st_truth,image,Story: the Warden atop the spire with Hikari inside,generated,Nano Banana 2,1.5,Generated,assets/story/st_truth.jpg
+st_end1,image,Story: the mask breaks at sunrise,generated,Nano Banana 2,1.5,Generated,assets/story/st_end1.jpg
+st_end2,image,Story: the sky lantern at dawn,generated,Nano Banana 2,1.5,Generated,assets/story/st_end2.jpg
+p_hikari,image,Hikari portrait (story dialogue),generated,Nano Banana 2,1.5,Generated,assets/ui/p_hikari.jpg
+mus_story,audio,Story theme 60s piano and strings,generated,Text to Music (sonilo),3.75,Generated,assets/audio/mus_story.m4a
+code_v13,code,Lantern garlands / petals / fireflies / embers / light shafts / colour grade / story scenes,code,written in this run,0,Made in this run,game.js + style.css
+m_fest,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_fest.jpg
+m_letter,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_letter.jpg
+m_argue,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_argue.jpg
+m_storm,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_storm.jpg
+m_runout,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_runout.jpg
+m_witch,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_witch.jpg
+m_frozen,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_frozen.jpg
+m_echoes,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_echoes.jpg
+m_hollow,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_hollow.jpg
+m_unfinished,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_unfinished.jpg
+m_kenta1,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_kenta1.jpg
+m_tower,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_tower.jpg
+m_tetsu,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_tetsu.jpg
+m_tetsu_angry,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_tetsu_angry.jpg
+m_tetsu_mem,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_tetsu_mem.jpg
+m_tetsu_release,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_tetsu_release.jpg
+m_witch2,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_witch2.jpg
+m_miu,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_miu.jpg
+m_scores,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_scores.jpg
+m_miu_sing,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_miu_sing.jpg
+m_child,image,Manhua story panel (first attempt blocked by safety filter and refunded),generated,Nano Banana 2,0,Generated,assets/story/m_child.jpg
+m_win_rain,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_win_rain.jpg
+m_win_late,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_win_late.jpg
+m_win_letter,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_win_letter.jpg
+m_child_lead,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_child_lead.jpg
+m_reveal,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_reveal.jpg
+m_journal,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_journal.jpg
+m_top,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_top.jpg
+m_cry,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_cry.jpg
+m_hands,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_hands.jpg
+m_warden,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_warden.jpg
+m_extinguish,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_extinguish.jpg
+m_dark,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_dark.jpg
+m_sunrise,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_sunrise.jpg
+m_months,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_months.jpg
+m_maps,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_maps.jpg
+m_harbour,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_harbour.jpg
+m_ship,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_ship.jpg
+m_lantern_eve,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/m_lantern_eve.jpg
+mem_thunder,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/mem_thunder.jpg
+mem_rice,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/mem_rice.jpg
+mem_map,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/mem_map.jpg
+mem_festival,image,Manhua story panel,generated,Nano Banana 2,1.5,Generated,assets/story/mem_festival.jpg
+sky_theatre,image,District sky panorama,generated,Nano Banana 2,1.5,Generated,assets/tex/sky_theatre.jpg + ui/card_sky_theatre.jpg
+sky_windows,image,District sky panorama,generated,Nano Banana 2,1.5,Generated,assets/tex/sky_windows.jpg + ui/card_sky_windows.jpg
+sky_sunrise,image,District sky panorama,generated,Nano Banana 2,1.5,Generated,assets/tex/sky_sunrise.jpg + ui/card_sky_sunrise.jpg
+hollow_c,image,Lantern Hollow concept (input for 3D),generated,Nano Banana 2,1.5,Generated,(source only)
+wall_theatre,image,District wall texture,generated,Nano Banana 2,1.5,Generated,assets/tex/wall_theatre.jpg
+wall_windows,image,District wall texture,generated,Nano Banana 2,1.5,Generated,assets/tex/wall_windows.jpg
+m_child_retry,image,Manhua panel retry (first attempt blocked by the safety filter),generated,Nano Banana 2,1.5,Generated,assets/story/m_child.jpg
+m_hollow3d,3d,Lantern Hollow static GLB (animated in code),generated,Image to 3D (Meshy),30,Generated,assets/models/hollow.glb
+mus_hikari,audio,Hikari's theme 60s,generated,Text to Music (sonilo),3.75,Generated,assets/audio/mus_hikari.m4a
+mus_sunrise,audio,First Morning theme 60s,generated,Text to Music (sonilo),3.75,Generated,assets/audio/mus_sunrise.m4a
+code_v20,code,Manhua viewer / districts / fragments / bosses / lantern rain / pagoda roofs,code,written in this run,0,Made in this run,game.js + style.css
+anim_suzu_moves,3d,"Suzu clips: slide, roll, vault, throw, slash (Meshy rigging library, merged into suzu.glb)",generated,3D Rigging,40,Generated on owner's Higgsfield account,assets/models/suzu.glb
+anim_suzu_sprint,3d,Suzu sprint clip (job failed and was refunded; the run clip is used instead),generated,3D Rigging,0,n/a,(not used)
+anim_kenta_moves,3d,"Kenta clips: slide, roll, vault (merged into kenta.glb)",generated,3D Rigging,24,Generated on owner's Higgsfield account,assets/models/kenta.glb
+ui_items,image,3x3 item icon sheet (axe / shard / talisman / bomb / kunai / charm / arrow / crane / song sheet),generated,Nano Banana 2,1.5,Generated on owner's Higgsfield account,assets/ui/items.jpg
+code_v24,code,"Inventory + hotbar + item effects, slide/vault/roll/hold-jump, 3D home screen, STRIKE combat, Ultra shadows, boss intro",code,written in this run,0,Made in this run,client-src/*.js
+code_v30,code,"Endless Pursuit loop, Lantern Awakening releases, pursuer types, hazards, temporary skills, upgrades, Wishing Stars, Nine Lanterns Race, raid, wardrobe, recovery",code,written in this run,0,Made in this run,client-src/gameloop.js + progress.js
+code_v31,code,"Enemy AI overhaul: delayed imperfect steering, telegraphed grabs, enemies tripping on obstacles, agile/brute/elite obstacle handling, no lives, danger/escape/capture, hard crashes, front enemies (reuse existing models, tinted), 5 status effects",code,written in this run,0,Made in this run,client-src/gamechase.js + game.js + ui.js
+code_v32,code,"Real corners, bends and junctions with dead ends, wall crashes by speed, route camera, five monster classes built from shapes on the existing rig, top tutorial bar, five difficulty levels, per-difficulty signed local leaderboards",code,written in this run,0,Made in this run,client-src/route.js + monsters.js + difficulty.js + boards.js
+code_v33,code,"Polish pass: The Last Lantern title, loading retry, grouped menu, contextual tutorial lessons in a top bar, PERFECT/GOOD/MISS timing, fairer status effects, accessibility settings, local leaderboard labelling and mode filter, GPU memory and draw-call fixes",code,written in this run,0,Made in this run,client-src/*
+code_v34,code,"Feel and immersion: smooth critically-damped steering, optional tilt steering with calibration, haptics setting (off by default), the Gloam presence with sightings, pursuit stages, ground shadow, panned footsteps, music ducking, capture look-back scene",code,written in this run,0,Made in this run,client-src/gloam.js + gyro.js + haptics.js + game.js
+code_v35,code,"Character and animation layer: hero rim/colour-floor materials, hip lantern light, trailing scarf, procedural lean/twist/head stabilisation, speed-matched run cycle, landing weight, stumble variants, light/heavy strike, burst, dawn and dash poses; Gloam emergence, lurching gait, breathing, capture lunge; boss breathing, head tracking, slam telegraph, flinch, rage, defeat sink-and-dissolve",code,written in this run,0,Made in this run,client-src/anim.js + gloam.js + game.js
+code_v351,code,"Gameplay audit fixes: no reward when an enemy hits you, clearer enemy-accident popups, message stacking and banner queue, set pieces kept off corners, longer collapse jump window, gentler gates/collapses on Story/Easy, blur status restored, curses cleared at night, no front enemies in dead ends",code,written in this run,0,Made in this run,client-src/game.js + gamechase.js + gameloop.js + route.js + ui.js + style.css
+code_v352,code,"Hero animation fix (upper body no longer folds over at high speed), feet matched to the ground up to top speed (longer strides instead of faster steps), hip lantern light placed correctly, each street view near corners skips pieces it cannot show (fewer draw calls, same picture)",code,written in this run,0,Made in this run,client-src/anim.js + route.js
