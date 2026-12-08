@@ -162,7 +162,7 @@ export class Game {
     if (this.player) rm(this.player);
     for (const o of this.obstacles || []) this.scene.remove(o);
     for (const s of this.stalkers || []) { rm(s.char); if (s.mark) this.scene.remove(s.mark); }
-    for (const m of this.moths || []) this.scene.remove(m.root);
+    for (const m of this.moths || []) { this.scene.remove(m.root); if (m.mk) this.scene.remove(m.mk); }
     for (const l of this.lanterns || []) this.scene.remove(l.root);
     for (const r of this.rain || []) { this.scene.remove(r.mesh); this.scene.remove(r.marker); }
     this.lanterns = []; this.rain = [];
@@ -413,7 +413,7 @@ export class Game {
     if (!outlineState.enabled) setOutlines(ch.root, false);
     ch.play('run', 0, { speed: 1.1 });
     const s = { char: ch, x: rand(-HW + 1, HW - 1), z: this.p.z + T.stalkerSpawnBehind, state: 'chase', t: 0, wob: rand(0, 6) };
-    this.dressStalker(s, kind); s.baseScale = ch.root.scale.y;
+    this.dressStalker(s, kind); this.aiDress(s); s.baseScale = ch.root.scale.y;
     this.markActor(ch.root); s.seg = this.segOfZ(s.z);
     if (s.animSpeed) ch.play('run', 0, { speed: s.animSpeed });
     ch.root.position.set(s.x, 0, s.z);
@@ -491,6 +491,7 @@ export class Game {
     const m = { root, x: side * (HW + 5), y: 5.5, z: mz, dead: false, side, passed: false, t: 0 };
     if (!outlineState.enabled) setOutlines(root, false);
     root.position.set(m.x, m.y, m.z); this.scene.add(root); this.moths.push(m);
+    this.aiMothDress(m); this.aiIntro('moth');
     this.ui.warn(side < 0 ? 'left' : 'right');
     audio.sfx('sfx_hiss', 0.4, 1.4);
   }
@@ -920,32 +921,22 @@ export class Game {
       const dz = p.z - m.z; // >0 while moth is ahead
       if (!m.passed) {
         const closing = speed + 9; const tt = Math.max(0.15, dz / closing);
-        // it re-aims a few times a second, then commits to a straight dive you can sidestep
-        if (!m.lock) {
-          m.aT = (m.aT || 0) - dt;
-          if (m.aT <= 0 || m.ax == null) {
-            m.aT = 0.12;
-            const [, hx, hvx] = this.pastX(0.1);
-            m.ax = clamp(hx + hvx * Math.min(0.35, tt) * (0.45 + 0.35 * this.aiCfg().predict), -HW + 0.4, HW - 0.4);
-          }
-          if (tt < 0.45 * this.aiCfg().commit) { m.lock = true; m.lvx = clamp((m.ax - m.x) / tt, -11, 11); audio.sfx('sfx_hiss', 0.22, 1.8); }
-        }
-        m.x += (m.lock ? m.lvx : clamp((m.ax - m.x) / tt, -11, 11)) * dt;
-        m.y += ((1.1) - m.y) / Math.max(0.2, tt) * dt;
+        this.aiMoth(m, dt, tt, speed); // drifts, then a telegraphed straight dive (ai.js)
         m.z += 9 * dt * this.songK();
-        if (dz < -1) m.passed = true;
+        if (dz < -1) this.aiMothPass(m);
         const d = Math.hypot(m.x - p.x, m.z - p.z), dy = Math.abs(m.y - (p.y + (p.slideT > 0 ? 0.2 : 1)));
         if (d < 0.9 && dy < 1.0 && this.state === 'run') { if (this.hitPlayer('moth')) { this.burnMoth(m, true); continue; } }
         if (dz < 0.2 && !m.nearChecked) { m.nearChecked = true; if (d >= 0.9 && d < 2.0 && this.state === 'run') { this.nearMisses++; this.bumpCombo(2); this.addScore(T.nearMissScore, 'NEAR MISS!', 'cyan'); audio.sfx('sfx_near', 0.8); this.slowT = Math.max(this.slowT, T.slowmoNearMiss); } }
       } else {
         m.y += 6 * dt; m.z += 6 * dt;
-        if (m.z > p.z + 20) { m.dead = true; this.scene.remove(m.root); }
+        if (m.z > p.z + 14) this.aiMothDone(m); // may circle back for another dive
       }
       m.root.position.set(m.x, m.y + Math.sin(m.t * 9) * 0.15, m.z);
-      m.root.rotation.z = Math.sin(m.t * 18) * 0.25; m.root.scale.x = 1 + Math.sin(m.t * 18) * 0.18;
+      m.root.rotation.z = Math.sin(m.t * 18) * 0.25; m.root.scale.x = (1 + Math.sin(m.t * 18) * 0.18) * (1 + (m.ph === 'dive' ? 0.25 : 0) + (m.flare || 0) * 0.3);
+      this.aiMothFx(m, dt);
       m.root.rotation.y = Math.PI;
     }
-    this.moths = this.moths.filter((m) => !m.dead);
+    this.aiMothClean(); this.moths = this.moths.filter((m) => !m.dead);
     // boss
     const b = this.boss;
     if (b) {

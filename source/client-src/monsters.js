@@ -9,7 +9,7 @@ export const ELITE_NAMES = ['Kagetsu the Gilded', 'Raiko of the Ninth Gate', 'Sh
 
 function bone(root, name) { let b = null; root.traverse((o) => { if (!b && o.isBone && o.name === name) b = o; }); return b; }
 // attach obj to a bone, placed in character space (forward is -z, up is +y, metres)
-function attach(root, boneName, obj, off = [0, 0, 0], rot = [0, 0, 0]) {
+export function attach(root, boneName, obj, off = [0, 0, 0], rot = [0, 0, 0]) {
   const b = bone(root, boneName); if (!b) { obj.position.set(off[0], 1.2 + off[1], off[2]); obj.rotation.set(...rot); root.add(obj); return obj; }
   root.updateMatrixWorld(true);
   const holder = new THREE.Group(); b.add(holder);
@@ -22,9 +22,9 @@ function attach(root, boneName, obj, off = [0, 0, 0], rot = [0, 0, 0]) {
   holder.add(obj); return holder;
 }
 const GEOS = new Map();
-function GEO(type, args) { const k = type + args.join(','); let g = GEOS.get(k); if (!g) { g = new THREE[type](...args); g.userData.shared = true; GEOS.set(k, g); } return g; }
-const basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
-function glowSprite(color, size, map = GLOW.warm) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(size); return s; }
+export function GEO(type, args) { const k = type + args.join(','); let g = GEOS.get(k); if (!g) { g = new THREE[type](...args); g.userData.shared = true; GEOS.set(k, g); } return g; }
+export const basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
+export function glowSprite(color, size, map = GLOW.warm) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(size); return s; }
 function eyes(root, color, gap = 0.07, size = 0.16, y = 0.15) {
   for (const sx of [-1, 1]) { const e = new THREE.Mesh(GEO('SphereGeometry', [0.028, 8, 6]), basic(color)); e.scale.set(1.6, 0.7, 0.6); const g = new THREE.Group(); g.add(e); g.add(glowSprite(color, size)); attach(root, 'Head', g, [sx * gap, y, -0.11]); }
 }

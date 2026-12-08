@@ -113,6 +113,7 @@ export function installChase(Game) {
           s.commitX = this.aiCommitX(s, K); // aims where it last saw you (elites and agiles lead the target)
           s.char.play('cast', 0.08, { once: true, speed: 1.4 });
           s.mark = s.mark || this.makeMark(); s.mark.visible = true; this.scene.add(s.mark);
+          this.aiFx(s, 'windup');
           audio.sfx('sfx_hiss', 0.5, 1.3);
         }
       }
@@ -136,6 +137,7 @@ export function installChase(Game) {
         if (s.mark) s.mark.visible = false;
         s.hitOk = Math.abs(p.x - s.commitX) < 0.85 && p.y < 1.1 && !(p.slideT > 0 && s.kind !== 'brute') && this.state === 'run' && !(p.invuln > 0) && this.hitPlayer('grab');
         if (!s.hitOk && this.state === 'run' && !(p.invuln > 0)) this.aiDodged(s);
+        this.aiFx(s, s.hitOk ? 'hit' : 'miss');
         s.state = 'recover'; s.t = this.aiRecover(s, !s.hitOk); s.cd = K.cd; s.grabs = (s.grabs || 0) + 1; s.char.play('hit', 0.08, { once: true, speed: 1.1 });
       }
     } else if (s.state === 'recover') {

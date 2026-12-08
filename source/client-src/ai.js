@@ -7,6 +7,7 @@ import { TUNING as T } from './config.js';
 import { GLOW } from './world.js';
 import { audio } from './audio.js';
 import { CHASE, OBST, KINDS } from './gamechase.js';
+import { attach, GEO, basic, glowSprite } from './monsters.js';
 
 const HW = T.streetHalfWidth;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -28,6 +29,8 @@ export const AI_KIND = {
   elite:   { range: 36, fov: 1, notice: 0.28, forget: 2.6, search: 5, acc: 32, turn: 8, windup: 0.4, recover: 0.85, aim: 3, smart: 1 },
   spitter: { range: 40, fov: 1.15, notice: 0.45, forget: 1.8, search: 3, acc: 18, turn: 4.5, windup: 0.48, recover: 0.9, aim: 2, sense: 1 },
 };
+// how many dives a moth makes before it leaves, by difficulty (3.7)
+const MOTH_DIVES = { story: 1, easy: 1, normal: 2, hard: 2, nightmare: 3 };
 // chase speed multiplier by awareness state
 const AI_PACE = { alert: 1, suspicious: 0.95, investigate: 0.97, lost: 0.93, search: 0.8, unaware: 0.72 };
 
@@ -112,7 +115,8 @@ export function installAI(Game) {
       : a.st === 'search' || a.st === 'unaware' ? Math.sin(this.time * 1.4 + s.wob) * 0.75
       : Math.atan2(a.bx - s.x, Math.max(2, s.z - p.z));
     a.face += clamp(want - a.face, -K.turn * dt, K.turn * dt);
-    this.aiEye(s, dt);
+    this.aiEye(s, dt); this.aiFxUpdate(s, dt);
+    if (!s.lead && s.z - p.z < 30) this.aiIntro(s.kind);
   };
 
   P.aiEye = function (s, dt) {
@@ -236,5 +240,140 @@ export function installAI(Game) {
       return pdT + 2.5;
     }
     return pdT;
+  };
+
+  // ---------------- 3.7: the Moth drifts, then telegraphs a straight dive with a ring on the ground ----------------
+  P.aiMoth = function (m, dt, tt, speed) {
+    const D = this.aiCfg(); const p = this.p; const tel = 0.85 * D.commit;
+    m.ph = m.ph || 'drift';
+    if (m.ph === 'drift') {
+      if (m.w0 == null) m.w0 = rand(0, 6);
+      const want = clamp(this.pastX(0.35)[1] + Math.sin(m.t * 2.1 + m.w0) * 1.3, -HW + 0.5, HW - 0.5);
+      m.x += clamp((want - m.x) * 3, -8, 8) * dt;
+      m.y += (3.4 + Math.sin(m.t * 3.2) * 0.35 - m.y) * Math.min(1, dt * 2.2);
+      if (tt <= tel) { // commit: pick the landing spot and show it
+        const [, hx, hvx] = this.pastX(0.12);
+        m.ax = clamp(hx + hvx * 0.22 * (0.4 + 0.5 * D.predict) + rand(-0.3, 0.3) / D.acc, -HW + 0.5, HW - 0.5);
+        m.ph = 'dive'; m.flare = 1;
+        m.mk = this.makeMark(); m.mk.material.color.setHex(0xc06cff); m.mk.scale.setScalar(1.25); this.scene.add(m.mk);
+        audio.sfx('sfx_hiss', 0.32, 1.9);
+      }
+    } else {
+      const k = Math.max(tt, 0.05);
+      m.x += (m.ax - m.x) / k * dt; m.y += (1.05 - m.y) / k * dt;
+      if (m.mk) { m.mk.position.set(m.ax, 0.06, p.z - speed * tt); m.mk.material.opacity = 0.4 + Math.sin(this.time * 26) * 0.25; m.mk.scale.setScalar(1.25 - 0.25 * (1 - tt / tel)); }
+    }
+    m.flare = (m.flare || 0) * Math.exp(-dt * 3);
+  };
+  P.aiMothMarkOff = function (m) { if (m.mk) { this.scene.remove(m.mk); m.mk = null; } };
+  P.aiMothPass = function (m) { m.passed = true; m.passes = (m.passes || 0) + 1; this.aiMothMarkOff(m); };
+  // after a pass it may circle back from the side for another dive
+  P.aiMothDone = function (m) {
+    const z = this.aheadZ(46, 30);
+    if ((m.passes || 1) < (MOTH_DIVES[this.diffId] || 2) && z != null && this.state === 'run' && !(this.dawnT > 0) && !this.awakened) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      m.passed = false; m.ph = 'drift'; m.nearChecked = false; m.x = side * (HW + 4); m.y = 5.2; m.z = z; m.t = 0;
+      this.ui.warn(side < 0 ? 'left' : 'right'); audio.sfx('sfx_hiss', 0.3, 1.5);
+    } else { m.dead = true; this.scene.remove(m.root); this.aiMothMarkOff(m); }
+  };
+  P.aiMothClean = function () { for (const m of this.moths) if (m.dead) this.aiMothMarkOff(m); };
+  P.aiMothDress = function (m) {
+    m.mats = [];
+    m.root.traverse((o) => { if (o.isMesh && !o.userData.isOutline && o.material && o.material.emissive) { o.material = o.material.clone(); m.mats.push(o.material); } });
+    const core = glowSprite(0xff9840, 2.1); core.material.opacity = 0.5; core.position.set(0, 0.2, 0.4); m.root.add(core);
+    const halo = glowSprite(0xb468ff, 1.2); halo.material.opacity = 0.5; halo.position.set(0, 0.5, 0.2); m.root.add(halo);
+    m.glow = core;
+  };
+  P.aiMothFx = function (m, dt) {
+    const diving = m.ph === 'dive';
+    m.dT = (m.dT || 0) - dt;
+    if (m.dT <= 0 && Math.abs(m.z - this.p.z) < 45) { m.dT = 0.07; this.shards.burst(m.x, m.y, m.z + 0.4, diving ? [0xff9840, 0xffd070] : [0xb468ff, 0x7ed4ff], 1, 0.6); }
+    const e = diving ? 0.55 + 0.4 * Math.sin(this.time * 30) : 0;
+    for (const mat of m.mats || []) mat.emissive.setRGB(e, e * 0.4, 0);
+    if (m.glow) m.glow.material.opacity = diving ? 0.85 : 0.45 + Math.sin(m.t * 5) * 0.15;
+  };
+
+  // ---------------- 3.7: each enemy class gets its own glow, ribbons and trail ----------------
+  P.aiDress = function (s) {
+    const root = s.char.root; const kind = s.kind;
+    const fx = { t: Math.random() * 6, rib: [], pulse: [], orb: [], mats: [], eT: 0, rate: 0.2, col: [0xb468ff] };
+    s.fx = fx;
+    const tint = { runner: 0x2a1450, brute: 0x40200c, agile: 0x45181a, elite: 0x40300c, spitter: 0x103050 }[kind];
+    if (tint != null) root.traverse((o) => { if (o.isMesh && !o.userData.isOutline && o.material && o.material.emissive && o.material.map) { o.material = o.material.clone(); o.material.emissive.setHex(tint); } });
+    // a glowing ribbon on a bone; fixed ones do not sway
+    const rib = (col, w, h, op, boneName, off, rot, fixed) => {
+      const m = new THREE.Mesh(GEO('PlaneGeometry', [w, h]), basic(col, { side: THREE.DoubleSide, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
+      attach(root, boneName, m, off, rot);
+      if (!fixed) fx.rib.push({ m, b: rot[0], i: fx.rib.length });
+    };
+    const pulse = (col, size, op, boneName, off) => { const g = glowSprite(col, size); g.material.opacity = op; attach(root, boneName, g, off); fx.pulse.push(g); };
+    if (kind === 'runner') {
+      rib(0x8b32d8, 0.18, 1.4, 0.6, 'Spine02', [-0.12, -0.1, 0.16], [0.9, 0, -0.2]);
+      rib(0xc06cff, 0.14, 1.1, 0.5, 'Spine02', [0.12, -0.1, 0.16], [0.9, 0, 0.2]);
+      rib(0x8b32d8, 0.12, 1.7, 0.45, 'Head', [0, 0, 0.14], [0.7, 0, 0]);
+      pulse(0xc06cff, 0.9, 0.7, 'Spine02', [0, 0.1, 0.22]);
+      fx.col = [0xb468ff, 0x502060]; fx.rate = 0.16;
+    } else if (kind === 'brute') {
+      pulse(0xff6a20, 1.4, 0.8, 'Spine02', [0, 0.1, 0.24]);
+      rib(0xff5a20, 0.05, 0.55, 0.95, 'Spine02', [-0.12, 0.08, 0.215], [0, 0, 0.5], 1); // cracks in the armour
+      rib(0xff5a20, 0.05, 0.6, 0.95, 'Spine02', [0, 0.1, 0.215], [0, 0, -0.15], 1);
+      rib(0xff5a20, 0.05, 0.5, 0.95, 'Spine02', [0.12, 0.06, 0.215], [0, 0, -0.55], 1);
+      rib(0xffb440, 0.3, 0.12, 0.8, 'Spine02', [0, 0.32, 0.215], [0, 0, 0], 1);
+      pulse(0xffb440, 0.5, 0.6, 'Head', [0, 0.25, 0.1]);
+      fx.col = [0xff6a20, 0xffb440]; fx.rate = 0.14;
+    } else if (kind === 'agile') {
+      rib(0xff2838, 0.06, 1.9, 0.7, 'Spine01', [-0.14, -0.05, 0.18], [1.35, 0, -0.05]);
+      rib(0xff2838, 0.06, 1.9, 0.7, 'Spine01', [0.14, -0.05, 0.18], [1.35, 0, 0.05]);
+      rib(0xffb440, 0.04, 1.3, 0.55, 'Spine02', [0, 0.1, 0.2], [1.2, 0, 0]);
+      fx.col = [0xff2838, 0xffb440]; fx.rate = 0.1;
+    } else if (kind === 'elite') {
+      for (let i = 0; i < 3; i++) { const o = glowSprite(0xffcc70, 0.38); o.material.opacity = 0.9; root.add(o); fx.orb.push(o); } // orbiting lights
+      pulse(0xffcc70, 1.2, 0.5, 'Spine02', [0, 0.1, 0.2]);
+      rib(0xffcc70, 0.62, 1.12, 0.3, 'Spine02', [0, -0.45, 0.175], [0.18, 0, 0], 1); // a gold-framed banner
+      rib(0xffcc70, 0.04, 1.1, 0.9, 'Spine02', [-0.29, -0.45, 0.18], [0.18, 0, 0], 1);
+      rib(0xffcc70, 0.04, 1.1, 0.9, 'Spine02', [0.29, -0.45, 0.18], [0.18, 0, 0], 1);
+      rib(0xffcc70, 0.6, 0.04, 0.9, 'Spine02', [0, -0.98, 0.2], [0.18, 0, 0], 1);
+      fx.col = [0xffcc70, 0xff8250]; fx.rate = 0.14;
+    } else if (kind === 'spitter') {
+      rib(0xa060ff, 0.2, 1.6, 0.5, 'Spine02', [-0.12, -0.2, 0.16], [0.8, 0, -0.2]);
+      rib(0xa060ff, 0.2, 1.8, 0.45, 'Spine02', [0, -0.2, 0.18], [0.8, 0, 0]);
+      rib(0xa060ff, 0.2, 1.6, 0.5, 'Spine02', [0.12, -0.2, 0.16], [0.8, 0, 0.2]);
+      fx.col = [0xa060ff, 0xddffff]; fx.rate = 0.2;
+      root.traverse((o) => { if (o.isMesh && !o.userData.isOutline && o.material && o.material.emissive) { o.material = o.material.clone(); o.material.transparent = true; fx.mats.push(o.material); } }); // it flickers
+    }
+  };
+  P.aiFxUpdate = function (s, dt) {
+    const fx = s.fx; if (!fx || s.hidden || s.z - this.p.z > 46) return;
+    fx.t += dt; const t = fx.t;
+    for (const r of fx.rib) { r.m.rotation.x = r.b + Math.sin(t * 7 + r.i * 1.7) * 0.22; r.m.scale.y = 1 + Math.sin(t * 5 + r.i) * 0.12; }
+    for (const g of fx.pulse) g.material.opacity = 0.55 + 0.25 * Math.sin(t * 4 + 1);
+    fx.orb.forEach((o, i) => { const a = t * 2.4 + i * 2.094; o.position.set(Math.cos(a) * 0.8, 1.55 + Math.sin(a * 1.3) * 0.15, Math.sin(a) * 0.8); });
+    for (const m of fx.mats) m.opacity = 0.78 + 0.16 * Math.sin(t * 13);
+    fx.eT -= dt;
+    if (fx.eT <= 0 && s.state !== 'stun') { fx.eT = fx.rate; this.shards.burst(s.x + rand(-0.2, 0.2), 0.6 + Math.random() * 0.9, s.z + 0.5, fx.col, 1, 0.7); }
+  };
+  // readable tells: the brute stamps before it charges and staggers after a miss
+  P.aiFx = function (s, what) {
+    const kind = s.kind; const sh = this.shards;
+    if (what === 'windup') {
+      if (kind === 'brute') { sh.burst(s.x, 0.3, s.z, [0xc0c0c0, 0x808080, 0xff6a20], 10, 3.5); this.addShake(0.12); audio.sfx('sfx_hit', 0.4, 0.5); }
+      else sh.burst(s.x, 1.1, s.z, s.fx ? s.fx.col : [0xffffff], 6, 3);
+    } else if (what === 'miss') {
+      if (kind === 'brute') { sh.burst(s.x, 0.2, s.z - 1, [0xc0c0c0, 0x808080], 16, 5); this.addShake(0.28); audio.sfx('sfx_hit', 0.7, 0.45); }
+      else sh.burst(s.x, 0.4, s.z - 0.6, [0xffffff, 0xc0c0c0], 6, 3);
+    }
+  };
+  // the first time you meet each enemy, one line on how to beat it
+  P.aiIntro = function (kind) {
+    const seen = this._aiSeen = this._aiSeen || {};
+    const line = {
+      runner: 'SHADOW STALKER: it only hunts what it can see',
+      brute: 'ARMOURED BRUTE: slow to turn, helpless after a miss',
+      agile: 'AGILE DEMON: fast, but it cannot change course mid-leap',
+      elite: 'ELITE: it learns which way you like to turn',
+      spitter: 'PHANTOM HUNTER: it throws fire where it last saw you',
+      moth: 'MOTH HOLLOW: when the ring appears, step out of it',
+    }[kind];
+    if (line && !seen[kind]) { seen[kind] = 1; this.ui.whisper(line); }
   };
 }
