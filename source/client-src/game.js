@@ -1151,3 +1151,5 @@ installGloam(Game);
 installAI(Game);
 installStoryMode(Game);
 installFlow(Game);
+// 3.10: the ASMR audio layer (asmr.js, loaded as its own script) wraps game and audio methods
+if (window.LLASMR) window.LLASMR(Game, audio, save, persist);
