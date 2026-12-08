@@ -1,7 +1,7 @@
 // Web Audio: music loops + SFX. Starts only after the first tap (iOS rule).
 import { save } from './save.js';
 
-class AudioSys {
+export class AudioSys {
   constructor() {
     this.ctx = null; this.buffers = {}; this.music = null; this.musicName = null;
     this.pendingMusic = null; this.unlocked = false; this.urls = {};
@@ -23,6 +23,7 @@ class AudioSys {
     if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => {});
     this.unlocked = true;
     this.applySettings();
+    if (this.story) this.storyNodes(); // Story Mode ambience (storymode.js)
     this.decodeAll();
     if (this.pendingMusic) this.playMusic(this.pendingMusic);
   }
@@ -70,14 +71,14 @@ class AudioSys {
     if (!this.ctx || !this.buffers[name]) return;
     const src = this.ctx.createBufferSource(); src.buffer = this.buffers[name];
     src.playbackRate.value = rate;
-    const g = this.ctx.createGain(); g.gain.value = vol;
+    const g = this.ctx.createGain(); g.gain.value = vol * (this.story && name === 'sfx_hiss' ? 0.65 : 1);
     src.connect(g); g.connect(name === 'sfx_hiss' ? this.monGain : this.sfxGain); src.start();
   }
   // a sound placed left or right (pan -1..1); mon routes it through the monster-voice volume
   sfxPan(name, vol = 1, rate = 1, pan = 0, mon = false) {
     if (!this.ctx || !this.buffers[name]) return;
     const src = this.ctx.createBufferSource(); src.buffer = this.buffers[name]; src.playbackRate.value = rate;
-    const g = this.ctx.createGain(); g.gain.value = vol; src.connect(g);
+    const g = this.ctx.createGain(); g.gain.value = vol * (this.story && mon ? 0.7 : 1); src.connect(g);
     let out = g; if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); out = p; }
     out.connect(mon ? this.monGain : this.sfxGain); src.start();
   }

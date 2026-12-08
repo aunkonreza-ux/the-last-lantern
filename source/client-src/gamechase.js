@@ -211,7 +211,8 @@ export function installChase(Game) {
     // lead pursuer: always one Hollow trailing you when this district has pursuers
     if (pursued && !this.boss) {
       if (this.lead && (this.lead.dead || this.lead.state === 'flee' || !this.stalkers.includes(this.lead))) this.lead = null;
-      if (!this.lead && this.dawnT <= 0 && !this.awakened) { this.leadT -= dt; if (this.leadT <= 0) { this.spawnStalker(true, 'runner'); const s = this.stalkers[this.stalkers.length - 1]; s.lead = true; s.z = p.z + 22; this.lead = s; this.leadT = 5; } }
+      // Story Mode: no lead pursuer outside danger
+      if (!this.lead && this.dawnT <= 0 && !this.awakened && !(this.sty && !(this.danger && this.danger.on))) { this.leadT -= dt; if (this.leadT <= 0) { this.spawnStalker(true, 'runner'); const s = this.stalkers[this.stalkers.length - 1]; s.lead = true; s.z = p.z + 22; this.lead = s; this.leadT = 5; } }
     }
     // distance target
     if (this.danger.on) {
@@ -237,10 +238,11 @@ export function installChase(Game) {
   // the only place collisions are judged: minor => danger (or capture), hard => run over
   P.collide = function (kind, sev) {
     const p = this.p;
+    if (sev === 'hard' && this.sty) sev = 'minor'; // Story Mode: nothing ends the run in one hit
     if (sev === 'hard') { this.crash(kind); return; }
     if (this.tryCrane()) return;
-    p.invuln = 1.0; p.stumbleT = CHASE.stumbleTime; this.combo = 0; this.slowT = 0.2;
-    audio.sfx('sfx_hit', 0.9); this.addShake(0.5); this.ui.flash('red'); this.ui.pop('STUMBLE!', 'bad'); haptics.fire('impact');
+    p.invuln = this.sty ? 2.2 : 1.0; p.stumbleT = CHASE.stumbleTime * (this.sty ? 0.7 : 1); this.combo = 0; this.slowT = 0.2;
+    audio.sfx('sfx_hit', this.sty ? 0.6 : 0.9); this.addShake(0.5); this.ui.flash(this.sty ? 'soft' : 'red'); this.ui.pop(this.sty ? 'OOPS!' : 'STUMBLE!', 'bad'); haptics.fire('impact');
     this.gloamNotice && this.gloamNotice('stumble');
     if (this.anim) this.anim.event('stumble', { kind: kind === 'wall' || kind === 'corner' ? 'side' : kind === 'beam' || kind === 'hanging' || kind === 'gate' ? 'front' : kind === 'obstacle' || kind === 'low' || kind === 'bamboo' ? 'slip' : null, side: p.x > 0 ? 1 : -1 });
     this.player.play('hit', 0.06, { once: true, speed: 1.3 });
@@ -251,13 +253,21 @@ export function installChase(Game) {
       this.danger.strikes = (this.danger.strikes || 1) + 1;
       if (this.danger.strikes >= strikes) { this.capture(); return; }
       // a forgiving level gives one more chance: it lunges closer and recovery starts over
-      this.danger.t = 0; this.danger.d0 = this.distance; this.pd = Math.min(this.pd, CHASE.dangerDist + 0.4);
-      this.ui.banner('IT\'S RIGHT BEHIND YOU!', 'One more stumble and it reaches you'); audio.sfx('sfx_hiss', 1, 0.7); return;
+      if (this.sty) { // Story Mode: it only edges closer, and keeps most of your recovery
+        this.danger.t *= 0.4; this.danger.d0 = this.distance - (this.distance - this.danger.d0) * 0.4; this.pd = Math.min(this.pd, CHASE.dangerDist + 1.2);
+        this.ui.banner('IT\'S GETTING CLOSER', `${strikes - this.danger.strikes} more stumble${strikes - this.danger.strikes > 1 ? 's' : ''} before it reaches you. Run clean and it fades.`); audio.sfx('sfx_hiss', 0.55, 0.7);
+      } else {
+        this.danger.t = 0; this.danger.d0 = this.distance; this.pd = Math.min(this.pd, CHASE.dangerDist + 0.4);
+        this.ui.banner('IT\'S RIGHT BEHIND YOU!', 'One more stumble and it reaches you'); audio.sfx('sfx_hiss', 1, 0.7);
+      }
+      return;
     }
     this.danger = { on: true, t: 0, d0: this.distance, strikes: 1 }; this.pdTarget = CHASE.dangerDist;
     if (!this.lead && !this.boss) { this.spawnStalker(true, 'runner'); const s = this.stalkers[this.stalkers.length - 1]; s.lead = true; s.z = p.z + 12; this.lead = s; this.pd = 12; }
-    document.body.classList.add('danger'); this.ui.banner('IT\'S CLOSING IN!', 'Recover: don\'t hit anything until it falls back');
-    audio.sfx('sfx_hiss', 1, 0.8); audio.setMusicRate && audio.setMusicRate(1.07);
+    document.body.classList.add('danger');
+    if (this.sty) this.ui.banner('SOMETHING STIRS BEHIND YOU', 'Keep running clean and it will fade away');
+    else this.ui.banner('IT\'S CLOSING IN!', 'Recover: don\'t hit anything until it falls back');
+    audio.sfx('sfx_hiss', this.sty ? 0.5 : 1, 0.8); audio.setMusicRate && audio.setMusicRate(this.sty ? 1.02 : 1.07);
   };
   P.capture = function () {
     const who = this.boss || this.lead; this.crashReason = 'caught';
@@ -311,7 +321,7 @@ export function installChase(Game) {
           f.hitDone = true;
           if (!(p.invuln > 0 || p.dashT > 0 || p.iframe > 0 || this.dawnT > 0 || (this.activeSkills && (this.activeSkills.glide > 0 || this.activeSkills.dash > 0)))) {
             if (this.tryShield()) { /* blocked */ }
-            else if (F.hard) this.crash('beast');
+            else if (F.hard) { if (this.sty) this.collide('beast', 'minor'); else this.crash('beast'); }
             else this.applyStatus(F.status, f);
           }
         } else if (!f.passDone && dz > 1) { f.passDone = true; this.addScore(120, 'AVOIDED', 'cyan'); this.bumpCombo(1); }

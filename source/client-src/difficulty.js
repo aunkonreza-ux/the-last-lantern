@@ -7,10 +7,10 @@ import { DAY } from './gameloop.js';
 
 export const DIFF_ORDER = ['story', 'easy', 'normal', 'hard', 'nightmare'];
 export const DIFFICULTY = {
-  story: { expect: 'Missed corners only knock you down. Crashes never end the run. Long warnings.', reaction: 1.4, statusDur: 0.5, fronts: 0.5, name: 'Story', desc: 'Enjoy the tale. Slow monsters, wide gaps, no instant crashes.', challenge: 'Very low', pips: 1, color: '#8ff4ff', mult: 0.5,
-    speed: { base: 0.82, max: 0.75, ramp: 0.6, perDay: 0.3 }, obstacles: { gap: 1.45, complex: 0.35 },
-    route: { gap: 1.3, junction: 0.35, dead: 0.1, safeLanterns: true }, monsters: { close: 0.6, aggression: 0.55, recover: 0.55, spawn: 1.6, chase: 0.94 },
-    collision: { hardWall: 99, hardObstacle: 99, danger: 1.25 }, pickups: { energy: 1.35, skills: 0.7 }, escape: 45, night: 1.3, boss: 1.4 },
+  story: { expect: 'Bumps only knock you down, nothing ends the run in one hit. Quiet stretches between encounters, monsters that notice slowly and give up quickly.', reaction: 1.6, statusDur: 0.4, fronts: 0.35, name: 'Story', desc: 'A calm, cinematic journey. Quiet lantern-lit streets, gentle monsters, room to breathe.', challenge: 'Relaxed', pips: 1, color: '#8ff4ff', mult: 0.5,
+    speed: { base: 0.82, max: 0.75, ramp: 0.6, perDay: 0.3 }, obstacles: { gap: 1.75, complex: 0.2 },
+    route: { gap: 1.45, junction: 0.25, dead: 0.03, safeLanterns: true }, monsters: { close: 0.5, aggression: 0.45, recover: 0.5, spawn: 2.1, chase: 0.9 },
+    collision: { hardWall: 99, hardObstacle: 99, danger: 1.5 }, pickups: { energy: 1.5, skills: 0.6 }, escape: 45, night: 1.5, boss: 1.6 },
   easy: { expect: 'Only very fast crashes end the run. Plenty of energy. Short monster effects.', reaction: 1.2, statusDur: 0.7, fronts: 0.75, name: 'Easy', desc: 'Forgiving walls and patient monsters. Good for learning turns.', challenge: 'Low', pips: 2, color: '#9dffb0', mult: 0.75,
     speed: { base: 0.9, max: 0.88, ramp: 0.8, perDay: 0.6 }, obstacles: { gap: 1.2, complex: 0.7 },
     route: { gap: 1.12, junction: 0.7, dead: 0.3, safeLanterns: true }, monsters: { close: 0.8, aggression: 0.8, recover: 0.8, spawn: 1.25, chase: 0.97 },

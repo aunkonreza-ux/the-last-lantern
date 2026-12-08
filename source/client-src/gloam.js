@@ -6,6 +6,7 @@ import { TUNING as T } from './config.js';
 import { GLOW } from './world.js';
 import { audio } from './audio.js';
 import { haptics } from './haptics.js';
+import { STORY } from './storymode.js';
 
 const HW = T.streetHalfWidth;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -20,7 +21,7 @@ export const GLOAM = {
 };
 // per difficulty: how fast it gets interested, how fast it loses you, how many stumbles it takes, how close it dares
 export const GLOAM_DIFF = {
-  story:     { heat: 0.6,  decay: 1.7, strikes: 3, near: 1.35 },
+  story:     { heat: 0.4,  decay: 2.4, strikes: 4, near: 1.6 },
   easy:      { heat: 0.8,  decay: 1.35, strikes: 3, near: 1.18 },
   normal:    { heat: 1,    decay: 1,   strikes: 2, near: 1 },
   hard:      { heat: 1.15, decay: 0.8, strikes: 2, near: 0.92 },
@@ -125,7 +126,7 @@ export function installGloam(Game) {
 
     // ---- sightings: far ahead in the fog, at the edge of the street ----
     gl.sightT -= dt;
-    const gap = GLOAM.sightGap[stage];
+    const gap = GLOAM.sightGap[stage] || (this.sty && stage === 'quiet' ? STORY.sightGap : null); // Story Mode: an occasional distant glimpse
     if (!gl.sight && gap && gl.sightT <= 0 && active) {
       const d = rand(48, 64); const room = this.roomAhead ? this.roomAhead() : 999;
       if (room > d + 8 && !(this.routeBusy && this.routeBusy(p.z - d))) this.gloamSight(d);
@@ -150,21 +151,22 @@ export function installGloam(Game) {
       if (gl.stepT <= 0) {
         gl.stepT = stage === 'danger' ? rand(0.26, 0.34) : rand(0.38, 0.7) * (Math.random() < 0.15 ? 2.2 : 1); // irregular, then relentless
         const pan = this.lead ? clamp((this.lead.x - p.x) / HW, -1, 1) : 0;
-        (audio.sfxPan || audio.sfx).call(audio, 'sfx_hit', 0.05 + gl.close * 0.2, 0.4 + Math.random() * 0.06, pan, true);
+        (audio.sfxPan || audio.sfx).call(audio, 'sfx_hit', (0.05 + gl.close * 0.2) * (this.sty ? 0.6 : 1), 0.4 + Math.random() * 0.06, pan, true);
       }
       gl.breathT -= dt;
-      if (gl.breathT <= 0) { gl.breathT = rand(5, 9) - gl.close * 2.5; (audio.sfxPan || audio.sfx).call(audio, 'sfx_hiss', 0.12 + gl.close * 0.25, 0.5, 0, true); }
+      if (gl.breathT <= 0) { gl.breathT = rand(5, 9) - gl.close * 2.5; (audio.sfxPan || audio.sfx).call(audio, 'sfx_hiss', (0.12 + gl.close * 0.25) * (this.sty ? 0.55 : 1), 0.5, 0, true); }
     }
     // ---- atmosphere: music falls toward silence, fog closes in, the lantern flickers ----
     const tension = active ? Math.max(gl.close * 0.9, stage === 'attention' ? 0.25 : stage === 'presence' ? 0.1 : 0, gl.sight ? 0.35 * gl.sight.a : 0) : 0;
-    const duck = clamp(tension, 0, 0.85);
+    const duck = clamp(tension, 0, 0.85) * (this.sty ? 0.45 : 1);
     if (Math.abs(duck - gl.duck) > 0.03) { gl.duck = duck; audio.duck && audio.duck(duck, 0.6); }
     const fog = this.realScene && this.realScene.fog;
     if (fog) {
       if (!gl.fog || gl.fog.obj !== fog) gl.fog = { obj: fog, near: fog.near, far: fog.far };
       const fk = (gl.fk || 0) + (tension - (gl.fk || 0)) * Math.min(1, dt * 0.8); gl.fk = fk;
       const blur = this.status && this.status.blur > 0 ? 0.5 : 1; // the ink-blur status shares the fog
-      fog.near = gl.fog.near * (1 - fk * 0.35) * blur; fog.far = gl.fog.far * (1 - fk * 0.28) * blur;
+      const soft = this.sty ? 0.5 : 1; // Story Mode: the dark closes in only half as far
+      fog.near = gl.fog.near * (1 - fk * 0.35 * soft) * blur; fog.far = gl.fog.far * (1 - fk * 0.28 * soft) * blur;
     }
     const fl = tension > 0.2 ? (Math.sin(this.time * 31) * Math.sin(this.time * 7.3) > 0.55 ? 1 - tension * 0.45 : 1) : 1;
     this.gFlick = (this.gFlick || 1) + (fl - (this.gFlick || 1)) * Math.min(1, dt * 18);
@@ -173,7 +175,7 @@ export function installGloam(Game) {
   P.gloamSight = function (d) {
     const gl = this.gl; const g = this.gm; const p = this.p;
     const side = Math.random() < 0.5 ? -1 : 1;
-    gl.sight = { t: 0, a: 0, x: side * (HW - rand(0.2, 0.6)), z: p.z - d, phase: 'in', hold: rand(2.2, 3.6), inspect: !!gl.inspect, look: 0, side, walk: gl.stage === 'attention' && Math.random() < 0.7 ? rand(1.6, 2.6) : 0, gait: 0, twT: rand(0.8, 2), tw: 0 };
+    gl.sight = { t: 0, a: 0, x: side * (HW - rand(0.2, 0.6)), z: p.z - d, phase: 'in', hold: rand(2.2, 3.6) * (this.sty ? 1.6 : 1), inspect: !!gl.inspect, look: 0, side, walk: gl.stage === 'attention' && Math.random() < 0.7 ? rand(1.6, 2.6) : 0, gait: 0, twT: rand(0.8, 2), tw: 0 };
     gl.inspect = false;
     g.root.visible = true; g.root.position.set(gl.sight.x, 0, gl.sight.z); g.root.rotation.y = 0;
   };

@@ -15,7 +15,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // per difficulty: how well they see, how fast they notice and forget, how they commit and guess
 export const AI_DIFF = {
-  story:     { sight: 0.72, gain: 0.6, decay: 1.5, commit: 1.3, recover: 1.45, guess: 0.4, search: 0.65, predict: 0, acc: 0.8, habit: 0 },
+  story:     { sight: 0.66, gain: 0.52, decay: 2, commit: 1.55, recover: 1.8, guess: 0.35, search: 0.5, predict: 0, acc: 0.65, habit: 0 },
   easy:      { sight: 0.85, gain: 0.8, decay: 1.25, commit: 1.15, recover: 1.2, guess: 0.48, search: 0.8, predict: 0.25, acc: 0.9, habit: 0.3 },
   normal:    { sight: 1, gain: 1, decay: 1, commit: 1, recover: 1, guess: 0.55, search: 1, predict: 0.5, acc: 1, habit: 0.6 },
   hard:      { sight: 1.12, gain: 1.2, decay: 0.85, commit: 0.94, recover: 0.9, guess: 0.63, search: 1.25, predict: 0.8, acc: 1.08, habit: 0.8 },

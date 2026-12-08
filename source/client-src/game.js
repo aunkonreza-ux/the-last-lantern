@@ -15,6 +15,7 @@ import { installChase, CHASE, OBST, STATUS } from './gamechase.js';
 import { installRoute, ROUTE, LAYER } from './route.js';
 import { installGloam } from './gloam.js';
 import { installAI } from './ai.js';
+import { installStoryMode } from './storymode.js';
 import { HeroAnimator, BossAnimator, heroMaterials, heroDress, heroDressUpdate } from './anim.js';
 
 const HW = T.streetHalfWidth;
@@ -123,6 +124,7 @@ export class Game {
     this.initChase();
     this.initGloam();
     this.initRoute();
+    this.storyInit();
     this.initItems();
     this.initCombat();
     this.nextPatternZ = -30;
@@ -177,6 +179,7 @@ export class Game {
     this.cleanupLoop && this.p && this.cleanupLoop();
     this.cleanupChase && this.p && this.cleanupChase();
     this.cleanupGloam && this.cleanupGloam();
+    this.storyEnd && this.storyEnd();
     this.cleanupRoute && this.cleanupRoute();
     this._emptyTrash && this._emptyTrash(true);
     if (this.world.snapSky) this.world.snapSky(new THREE.Vector3(0, 0, 0), 0);
@@ -260,12 +263,12 @@ export class Game {
     if (this.state !== 'run' || !this.heroAbility(id) || this.sealed) return false;
     if (id === 'dawn' && this.dawnT > 0) return false;
     if (id === 'dash' && this.p.dashT > 0) return false;
-    return this.meter >= ABILITIES[id].cost;
+    return this.meter >= this.abCost(id);
   }
 
   useAbility(id) {
     if (!this.canUse(id)) return false;
-    this.meter -= ABILITIES[id].cost; this.tipDone(id);
+    this.meter -= this.abCost(id); this.tipDone(id);
     if (id === 'dash') {
       this.p.dashT = this.hero.dashDuration; audio.sfx('sfx_dash', 0.9);
       this.ui.speedLines(this.hero.dashDuration);
@@ -311,7 +314,7 @@ export class Game {
     if (info) { t[id] = true; persist(); }
     const seen = save.data.tipSeen || (save.data.tipSeen = {}); seen[id] = (seen[id] || 0) + 1;
     if (seen[id] > 3) { t[id] = true; persist(); return; }
-    this._tip = id; this._tipUntil = this.time + 4.5; this._tipGapUntil = this.time + 6; this.ui.prompt(text, kind || (id === 'slide' ? 'down' : id === 'turn' ? 'turn' : 'swipe'));
+    this._tip = id; this._tipUntil = this.time + (this.sty ? 6.5 : 4.5); this._tipGapUntil = this.time + (this.sty ? 8.5 : 6); this.ui.prompt(text, kind || (id === 'slide' ? 'down' : id === 'turn' ? 'turn' : 'swipe'));
   }
   // the rest of the game is taught when it first matters (one short line in the top bar)
   lessons() {
@@ -365,6 +368,7 @@ export class Game {
       const st = this.stage; const obs = st.obstacles;
       const diff = clamp(this.distance / 1000, 0, 1);
       let r = Math.random(); if (r >= 0.28 && r < 0.48 && this.D && Math.random() > this.D.obstacles.complex) r = 0.1; // simpler patterns on easier levels
+      if (r >= 0.64 && r < 0.8 && this.sty && Math.random() < 0.5) r = 0.9; // Story Mode: fewer tight patterns
       const bossy = this.bossPhase;
       if (bossy) {
         this.orbLine(rand(-HW + 1, HW - 1), z, 7);
@@ -443,7 +447,7 @@ export class Game {
     for (const l of this.lanterns) {
       if (l.dead) continue;
       l.t += dt; const dz = p.z - l.z; // >0 ahead
-      if (dz > 3.5 && dz < 30) l.x += clamp(this.pastX(0.4)[1] - l.x, -1.5 * dt, 1.5 * dt); // follows where you were, so a late swerve beats it
+      if (dz > 3.5 && dz < 30) l.x += clamp(this.pastX(this.sty ? 0.7 : 0.4)[1] - l.x, -(this.sty ? 0.75 : 1.5) * dt, (this.sty ? 0.75 : 1.5) * dt); // follows where you were, so a late swerve beats it
       const glare = dz > 0 && dz < 9;
       l.eye.material.opacity = glare ? 0.7 + Math.sin(l.t * 20) * 0.3 : 0.6;
       l.root.position.set(l.x, l.y + Math.sin(l.t * 2.4) * 0.25, l.z);
@@ -565,7 +569,7 @@ export class Game {
   }
   bumpCombo(n = 1) { this.combo += n; this.comboT = T.comboTimeout; this.maxCombo = Math.max(this.maxCombo, this.combo); }
   styleLetter() { let s = 'D'; for (const [l, c] of STYLE) if (this.combo >= c) s = l; return s; }
-  addShake(v) { if (!save.data.settings.reduceFx) this.shake = Math.max(this.shake, v); }
+  addShake(v) { if (!save.data.settings.reduceFx) this.shake = Math.max(this.shake, v * (this.sty ? 0.4 : 1)); }
 
   // every collision goes through here. sev: 'minor' (stumble -> danger -> capture) or 'hard' (run over)
   hitPlayer(kind, sev = 'minor') {
@@ -690,6 +694,7 @@ export class Game {
       this.updateLoop(dt);
       this.updateChase(dt);
       this.updateGloam(dt);
+      this.storyUpdate(dt);
       // combo decay
       if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
       this.meter = clamp(this.meter, 0, 100);
@@ -755,7 +760,7 @@ export class Game {
     const st = this.stage, L = st.length, d = this.distance;
     const beats = st.beats || [];
     if (this.beatIdx < beats.length && d >= beats[this.beatIdx][0] * L && !(this.tutorial && this.tutorial.step < 5)) {
-      const [, who, text] = beats[this.beatIdx++]; this.ui.caption(who, text);
+      const [, who, text] = beats[this.beatIdx++]; this.ui.caption(who, text); if (this.sty) this.storyBeat();
     }
     const p = this.p;
     for (const fr of this.frags) {
@@ -879,7 +884,7 @@ export class Game {
     const defs = this.stage.pursuers || {};
     if (!tutorialHold && this.dawnT <= 0 && this.state === 'run') {
       for (const [id, def] of Object.entries(defs)) {
-        const maxN = this.bossPhase ? Math.min(1, def.max) : def.max;
+        const maxN = this.bossPhase ? Math.min(1, def.max) : this.sty ? Math.ceil(def.max * 0.5) : def.max;
         const count = id === 'stalker' ? this.stalkers.filter((s) => !s.lead).length : id === 'lantern' ? this.lanterns.length : this.moths.length;
         this.spawnTimers[id] -= dt * (1 + g * T.glowSpawnBonus) * this.songK();
         if (this.spawnTimers[id] <= 0) {
@@ -955,7 +960,7 @@ export class Game {
         if (b.slamT <= 0 && this.state === 'run' && this.dawnT <= 0) {
           b.slamT = this.stage.boss.slamEvery * rand(0.85, 1.15) * (b.hp === 1 ? 0.75 : 1) * (this.D ? this.D.boss : 1);
           b.char.play('slam', 0.1, { once: true, speed: 1.4 }); b.anim && b.anim.event('slam');
-          setTimeout(() => { if (this.boss === b && this.state === 'run') { this.spawnRing(b); b.char.play('run', 0.3, { speed: 0.9 }); } }, 450);
+          setTimeout(() => { if (this.boss === b && this.state === 'run') { this.spawnRing(b); b.char.play('run', 0.3, { speed: 0.9 }); } }, this.sty ? 800 : 450);
           if (this.stage.boss.ring !== 'gap') this.ui.warn('jump');
         }
       }
@@ -983,7 +988,7 @@ export class Game {
   spawnRing(b) {
     const B = this.stage.boss; const g = new THREE.Group();
     const type = B.ring === 'gap' ? 'gap' : B.ring === 'mix' && b.hp < B.hp && Math.random() < 0.5 ? 'gap' : 'jump';
-    const rz = this.p.z + 14; let gapX = 0;
+    const rz = this.p.z + (this.sty ? 18 : 14); let gapX = 0;
     if (type === 'jump') {
       const band = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 0.8, 0.5, 0.35), new THREE.MeshBasicMaterial({ color: 0xff3ac8, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
       band.position.y = 0.25; g.add(band);
@@ -1017,7 +1022,7 @@ export class Game {
     for (let k = 0; k < 10; k++) this.orbs.spawn(rand(-HW + 1, HW - 1), 1, p.z - 10 - k * 3);
     this.onDawnStart();
     if (this.boss && !(this.boss.walk > 0) && this.variant !== 'raid') {
-      const b = this.boss, B = this.stage.boss; b.hp--; b.stagger = 2.2; b.char.play('hit', 0.05, { once: true }); b.anim && b.anim.event('hit', { heavy: true });
+      const b = this.boss, B = this.stage.boss; b.hp--; b.stagger = this.sty ? 3.2 : 2.2; b.char.play('hit', 0.05, { once: true }); b.anim && b.anim.event('hit', { heavy: true });
       this.shards.burst(b.x, 3, b.z, [0xffffff, 0xfff2c0, 0x1a0a2a], 40, 9);
       this.ui.bossBar(b.hp, B.hp); this.addScore(2000, 'MASK CRACK!', 'gold'); this.ui.impact();
       for (const r of this.rings) { r.dead = true; this.scene.remove(r.mesh); }
@@ -1084,7 +1089,7 @@ export class Game {
   }
 
   finish(cleared) {
-    this.state = 'idle'; this.cleanupGloam && this.cleanupGloam();
+    this.state = 'idle'; this.cleanupGloam && this.cleanupGloam(); this.storyEnd();
     const id = this.mode === 'survival' ? (this.variant && this.variant !== 'pursuit' ? this.variant : 'survival') : this.stage.id;
     const par = this.mode === 'survival' ? SURVIVAL.par : this.stage.par;
     const score = Math.round(this.score);
@@ -1140,3 +1145,4 @@ installChase(Game);
 installRoute(Game);
 installGloam(Game);
 installAI(Game);
+installStoryMode(Game);

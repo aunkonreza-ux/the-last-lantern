@@ -476,7 +476,7 @@ export class UI {
     if (save.data.settings.noFlash) return;
     if (save.data.settings.reduceFx) return;
     const el = $('#fx-flash'); el.className = 'fx-flash';
-    el.style.background = color === 'red' ? 'rgba(255,40,80,.55)' : color === 'cyan' ? 'rgba(143,244,255,.6)' : 'rgba(255,250,235,.95)';
+    el.style.background = color === 'red' ? 'rgba(255,40,80,.55)' : color === 'soft' ? 'rgba(255,170,120,.22)' : color === 'cyan' ? 'rgba(143,244,255,.6)' : 'rgba(255,250,235,.95)';
     void el.offsetWidth; el.classList.add('go');
   }
   impact() {

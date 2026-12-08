@@ -102,7 +102,7 @@ export function installRoute(Game) {
     return null;
   };
   // room after a corner: about one second of running, so nothing waits right at the exit of a turn
-  P.exitRoom = function () { return Math.max(6, (this.runSpeed || 10) * 1.0); };
+  P.exitRoom = function () { return Math.max(6, (this.runSpeed || 10) * (this.sty ? 2 : 1.0)); };
   P.safeZ = function (z, after = 5) { for (let k = 0; k < 6; k++) { const c = this.routeBusy(z, 7, after); if (!c) return z; z = c.zc - (c.kind === 'T' ? ROUTE.branchLen + 8 : c.kind === 'bend' ? 5 : HW + after + 2); } return z; };
   // room ahead in the current street before the next sharp corner (for things that come at you)
   P.roomAhead = function () {
