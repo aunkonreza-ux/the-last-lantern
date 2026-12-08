@@ -49,7 +49,7 @@ export function installCombat(Game) {
       if (s.dead || s.state === 'flee') continue;
       const d = Math.hypot(s.x - p.x, s.z - p.z); if (d > R + 0.4) continue;
       hits++;
-      const counter = (s.state === 'chase' || s.state === 'windup' || s.state === 'lunge') && s.z - p.z < 3.5;
+      const counter = (s.state === 'chase' || s.state === 'windup' || s.state === 'lunge' || s.state === 'recover') && s.z - p.z < 4.5;
       if (s.mark) s.mark.visible = false;
       if (s.armor > 0 && !heavy) { s.armor--; s.state = 'stun'; s.t = 1.2; s.z = Math.max(s.z, p.z + 4); s.char.play('hit', 0.04, { once: true }); this.addScore(200, 'ARMOR BREAK', 'cyan'); }
       else if (s.state === 'stun' || finisher || heavy) { this.shatterStalker(s); if (counter) this.addScore(400, 'COUNTER!', 'cyan'); }

@@ -10,7 +10,7 @@ import { gyro } from './gyro.js';
 import { haptics } from './haptics.js';
 import { ITEMS, KEY_ITEMS, CATS, RARITY, KIND, count, hotbar, setSlot, iconStyle } from './items.js';
 
-const $ = (s) => document.querySelector(s);
+export const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 export class UI {
@@ -63,6 +63,7 @@ export class UI {
     for (const s of $$('.screen')) s.classList.remove('show');
     const el = $('#s-' + name); if (el) el.classList.add('show');
     this.current = name;
+    document.body.classList.toggle('on-hud', name === 'hud');
     if (name === 'stages') this.renderStages();
     if (name === 'chars') this.renderChars();
     if (name === 'records') this.renderRecords();
@@ -112,8 +113,8 @@ export class UI {
       const locked = h.id === 'kenta' && !save.data.unlocked.kenta;
       const d = document.createElement('button');
       d.className = 'char' + (save.data.hero === h.id ? ' sel' : '') + (locked ? ' locked' : '');
-      d.innerHTML = `<img src="${images[h.portrait] || ''}" alt=""><div class="info"><div class="nm">${locked ? '???' : h.name}</div><div class="ds">${locked ? 'Clear Moonwell Canals to unlock.' : h.title + '. ' + h.blurb}</div>${save.data.hero === h.id ? '<span class="tag">SELECTED</span>' : (locked ? '' : '<span class="tag">TAP TO SELECT</span>')}</div>`;
-      d.onclick = () => { if (locked) return this.toast('Clear Moonwell Canals to unlock Kenta'); save.data.hero = h.id; persist(); audio.sfx('sfx_click', 0.6); this.renderChars(); };
+      d.innerHTML = `<img src="${images[h.portrait] || ''}" alt=""><div class="info"><div class="nm">${locked ? '???' : h.name}</div><div class="ds">${locked ? 'Clear The River of Names to unlock.' : h.title + '. ' + h.blurb}</div>${save.data.hero === h.id ? '<span class="tag">SELECTED</span>' : (locked ? '' : '<span class="tag">TAP TO SELECT</span>')}</div>`;
+      d.onclick = () => { if (locked) return this.toast('Clear The River of Names to unlock Kenta'); save.data.hero = h.id; persist(); audio.sfx('sfx_click', 0.6); this.renderChars(); };
       L.appendChild(d);
     }
     for (const p of Object.values(PURSUERS)) {
@@ -344,7 +345,9 @@ export class UI {
     if (g.variant === 'race' && g.rivals) {
       set('race', Math.floor(g.distance / 5) + ':' + g.rivals.filter((r) => r.out).length, () => {
         const rows = g.rivals.map((r) => ({ n: r.n, d: Math.floor(r.d), out: r.out })).concat([{ n: 'YOU', d: Math.floor(g.distance), me: true }]).sort((a, b) => b.d - a.d);
-        $('#raceboard').innerHTML = rows.map((r, i) => `<div class="${r.me ? 'me' : ''} ${r.out ? 'out' : ''}"><span>${i + 1}. ${r.n}</span><span>${r.d}</span></div>`).join('');
+        // show your rank, then only the rows around you
+        const me = rows.findIndex((r) => r.me), suf = (me + 1) % 100 > 10 && (me + 1) % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][(me + 1) % 10] || 'th';
+        $('#raceboard').innerHTML = `<div class="rk"><b>${me + 1}${suf}</b> / ${rows.length}</div>` + rows.map((r, i) => [r, i]).slice(Math.max(0, me - 1), me + 2).map(([r, i]) => `<div class="${r.me ? 'me' : ''} ${r.out ? 'out' : ''}"><span>${i + 1}. ${r.n}</span><span>${r.d}</span></div>`).join('');
       });
     }
   }
@@ -443,12 +446,13 @@ export class UI {
     for (const id of ['dash', 'burst', 'dawn']) set('ab' + id, g.canUse(id), (v) => $('#ab-' + id).classList.toggle('ready', v));
     set('dawnlock', !!save.data.unlocked.dawn, (v) => $('#ab-dawn').classList.toggle('lock', !v));
     // pursuer radar + danger vignette
-    const ds = g.stalkers.filter((s) => s.state !== 'flee' && !s.dead && (exact || !s.lead)).map((s) => s.z - g.p.z).filter((d) => d > -1).sort((a, b) => a - b).slice(0, 4);
-    if (g.boss) ds.unshift(Math.max(0, g.boss.z - g.p.z - 4));
+    // each dot is [distance, awareness state]; the dot shows how aware that monster is
+    const ds = g.stalkers.filter((s) => s.state !== 'flee' && !s.dead && !s.hidden && (exact || !s.lead)).map((s) => [s.z - g.p.z, s.ai ? s.ai.st : 'alert']).filter((d) => d[0] > -1).sort((a, b) => a[0] - b[0]).slice(0, 4);
+    if (g.boss) ds.unshift([Math.max(0, g.boss.z - g.p.z - 4), 'alert']);
     const dots = this._dots || (this._dots = [...document.querySelectorAll('#radar .track i')]);
     set('radarOn', ds.length > 0, (v) => $('#radar').classList.toggle('on', v));
-    dots.forEach((d, i) => { if (i < ds.length) { d.style.display = 'block'; d.style.top = (100 - Math.max(0, Math.min(1, ds[i] / 26)) * 100) + '%'; } else d.style.display = 'none'; });
-    let danger = ds.length ? Math.max(0, 1 - ds[0] / 7) : 0;
+    dots.forEach((d, i) => { if (i < ds.length) { d.style.display = 'block'; d.style.top = (100 - Math.max(0, Math.min(1, ds[i][0] / 26)) * 100) + '%'; if (d.dataset.st !== ds[i][1]) d.dataset.st = ds[i][1]; } else d.style.display = 'none'; });
+    let danger = ds.length ? Math.max(0, 1 - ds[0][0] / 7) : 0;
     if (g.danger && g.danger.on) danger = Math.max(danger, 0.45 + Math.max(0, 1 - (g.pd - CHASE.dangerDist) / 4) * 0.35);
     if (save.data.settings.reduceFx) danger *= 0.4;
     set('danger', Math.round(danger * 20), (v) => $('#fx-danger').style.opacity = v / 20);
@@ -464,9 +468,12 @@ export class UI {
   }
   banner(a, b) {
     // two banners never fight: a new one waits until the last has been readable for 1.2 s (run-ending ones show at once)
-    const now = performance.now(); const urgent = /CAPTURED|HARD IMPACT|STAGE CLEAR/.test(a);
+    const now = performance.now();
+    // the same banner twice within 3.5 s is dropped
+    if (a === this._banLast && now - this._banLastAt < 3500) return;
+    const urgent = /CAPTURED|HARD IMPACT|STAGE CLEAR/.test(a);
     if (!urgent && this._banAt && now - this._banAt < 1200) { clearTimeout(this._banQ); this._banQ = setTimeout(() => this.banner(a, b), 1200 - (now - this._banAt) + 20); return; }
-    clearTimeout(this._banQ); this._banAt = now; if (this._capUntil && this._capUntil > now) this._capUntil = Math.max(this._capUntil, now + 2400 + 2000); // the story line waits, then gets its full time
+    clearTimeout(this._banQ); this._banAt = now; this._banLast = a; this._banLastAt = now; if (this._capUntil && this._capUntil > now) this._capUntil = Math.max(this._capUntil, now + 2400 + 2000); // the story line waits, then gets its full time
     this._banUntil = now + 2300; document.body.classList.add('banner-on'); this._msgTick(); const el = $('#banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
   prompt(text, kind, ttl) { const el = $('#prompt'); clearTimeout(this._promptT); if (!text) { el.classList.add('hidden'); return; } el.dataset.k = kind || ''; el.querySelector('.txt').textContent = text; el.classList.remove('hidden'); if (ttl) this._promptT = setTimeout(() => el.classList.add('hidden'), ttl * 1000); }
   warn(dir) { const el = $('#warn-' + dir); if (!el) return; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
@@ -475,7 +482,7 @@ export class UI {
     if (save.data.settings.noFlash) return;
     if (save.data.settings.reduceFx) return;
     const el = $('#fx-flash'); el.className = 'fx-flash';
-    el.style.background = color === 'red' ? 'rgba(255,40,80,.55)' : color === 'cyan' ? 'rgba(143,244,255,.6)' : 'rgba(255,250,235,.95)';
+    el.style.background = color === 'red' ? 'rgba(255,40,80,.55)' : color === 'soft' ? 'rgba(255,170,120,.22)' : color === 'cyan' ? 'rgba(143,244,255,.6)' : 'rgba(255,250,235,.95)';
     void el.offsetWidth; el.classList.add('go');
   }
   impact() {
@@ -494,9 +501,15 @@ export class UI {
   achieve(id) {
     if (save.data.achievements[id]) return;
     save.data.achievements[id] = Date.now(); persist();
-    const a = ACHIEVEMENTS.find((x) => x.id === id); if (a) this.toast('★ ' + a.name + ' — ' + a.desc);
+    const a = ACHIEVEMENTS.find((x) => x.id === id); if (a) this.toast('★ ' + a.name + (this.current === 'hud' ? '' : ' — ' + a.desc));
   }
-  toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(this._tt); this._tt = setTimeout(() => el.classList.remove('show'), 2600); }
+  toast(t) {
+    // toasts queue (at most 3, no repeats) instead of overwriting each other
+    const el = $('#toast'), q = this._tq = this._tq || [];
+    if (el.classList.contains('show') || this._tBusy) { if (q.length < 3 && !q.includes(t) && el.textContent !== t) q.push(t); return; }
+    this._tBusy = true; el.textContent = t; el.classList.add('show'); clearTimeout(this._tt);
+    this._tt = setTimeout(() => { el.classList.remove('show'); setTimeout(() => { this._tBusy = false; const n = q.shift(); if (n) this.toast(n); }, 450); }, 2600);
+  }
 
   caption(who, text, gold) {
     const el = $('#caption'); this._capUntil = performance.now() + 3800 + (this._banUntil && this._banUntil > performance.now() ? this._banUntil - performance.now() : 0);

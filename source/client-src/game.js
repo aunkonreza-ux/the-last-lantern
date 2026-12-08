@@ -14,6 +14,9 @@ import { installLoop, dressHero, lanternTint } from './gameloop.js';
 import { installChase, CHASE, OBST, STATUS } from './gamechase.js';
 import { installRoute, ROUTE, LAYER } from './route.js';
 import { installGloam } from './gloam.js';
+import { installAI } from './ai.js';
+import { installStoryMode } from './storymode.js';
+import { installFlow } from './flow.js';
 import { HeroAnimator, BossAnimator, heroMaterials, heroDress, heroDressUpdate } from './anim.js';
 
 const HW = T.streetHalfWidth;
@@ -121,7 +124,11 @@ export class Game {
     this.initLoop(variant);
     this.initChase();
     this.initGloam();
+    // set before the route is built, so the tutorial's first corners are simple L/R turns
+    this.tutorial = (this.mode === 'stage' && this.stageIndex === 0 && !save.data.tutorialDone) ? { step: 0, t: 0, moved: 0, orbs: 0 } : null;
     this.initRoute();
+    this.storyInit();
+    this.flowInit();
     this.initItems();
     this.initCombat();
     this.nextPatternZ = -30;
@@ -161,7 +168,7 @@ export class Game {
     if (this.player) rm(this.player);
     for (const o of this.obstacles || []) this.scene.remove(o);
     for (const s of this.stalkers || []) { rm(s.char); if (s.mark) this.scene.remove(s.mark); }
-    for (const m of this.moths || []) this.scene.remove(m.root);
+    for (const m of this.moths || []) { this.scene.remove(m.root); if (m.mk) this.scene.remove(m.mk); }
     for (const l of this.lanterns || []) this.scene.remove(l.root);
     for (const r of this.rain || []) { this.scene.remove(r.mesh); this.scene.remove(r.marker); }
     this.lanterns = []; this.rain = [];
@@ -176,6 +183,7 @@ export class Game {
     this.cleanupLoop && this.p && this.cleanupLoop();
     this.cleanupChase && this.p && this.cleanupChase();
     this.cleanupGloam && this.cleanupGloam();
+    this.storyEnd && this.storyEnd();
     this.cleanupRoute && this.cleanupRoute();
     this._emptyTrash && this._emptyTrash(true);
     if (this.world.snapSky) this.world.snapSky(new THREE.Vector3(0, 0, 0), 0);
@@ -188,7 +196,7 @@ export class Game {
     else { const D = this.D || diffOf('normal'); base = this.stage.baseSpeed * D.speed.base; ramp = this.stage.speedRamp * D.speed.ramp; }
     const perDay = this.loopOn ? Math.max(0, (this.cycle || 1) - 1) * 0.5 * (this.D ? this.D.speed.perDay : 1) : 0;
     let v = Math.min(max, base + this.distance * ramp + perDay);
-    if (this.tutorial && this.tutorial.step < 4) v *= 0.8;
+    if (this.tutorial && this.tutorial.step < 7) v *= 0.8;
     if (this.p.stumbleT > 0) v *= 0.55;
     if (this.p.knockT > 0) v *= 0.3;
     if (this.p.climbT > 0) v *= 0.55;
@@ -259,16 +267,16 @@ export class Game {
     if (this.state !== 'run' || !this.heroAbility(id) || this.sealed) return false;
     if (id === 'dawn' && this.dawnT > 0) return false;
     if (id === 'dash' && this.p.dashT > 0) return false;
-    return this.meter >= ABILITIES[id].cost;
+    return this.meter >= this.abCost(id);
   }
 
   useAbility(id) {
     if (!this.canUse(id)) return false;
-    this.meter -= ABILITIES[id].cost; this.tipDone(id);
+    this.meter -= this.abCost(id); this.tipDone(id);
     if (id === 'dash') {
       this.p.dashT = this.hero.dashDuration; audio.sfx('sfx_dash', 0.9);
       this.ui.speedLines(this.hero.dashDuration);
-      if (this.tutorial && this.tutorial.step === 3) this.tutorialStep(4);
+      if (this.tutorial && this.tutorial.step === 5) this.tutorialStep(6);
     } else if (id === 'burst') {
       this.doBurst(); haptics.fire('special'); this.anim && this.anim.event('burst');
     } else if (id === 'dawn') {
@@ -304,13 +312,13 @@ export class Game {
   // contextual tips: one at a time in the top bar, gone after the action or a few seconds,
   // never shown again once learned (or after three showings)
   tip(id, text, kind, info = false) {
-    const t = save.data.tips || (save.data.tips = {}); if (t[id] || this._tip === id) return false;
+    const t = save.data.tips || (save.data.tips = {}); if (this.tutorial || t[id] || this._tip === id) return false;
     if (this._tip && this._tipUntil > this.time) return false; // another tip is still up
     if (this._tipGapUntil > this.time) return false; // a short breather between tips
     if (info) { t[id] = true; persist(); }
     const seen = save.data.tipSeen || (save.data.tipSeen = {}); seen[id] = (seen[id] || 0) + 1;
     if (seen[id] > 3) { t[id] = true; persist(); return; }
-    this._tip = id; this._tipUntil = this.time + 4.5; this._tipGapUntil = this.time + 6; this.ui.prompt(text, kind || (id === 'slide' ? 'down' : id === 'turn' ? 'turn' : 'swipe'));
+    this._tip = id; this._tipUntil = this.time + (this.sty ? 6.5 : 4.5); this._tipGapUntil = this.time + (this.sty ? 8.5 : 6); this.ui.prompt(text, kind || (id === 'slide' ? 'down' : id === 'turn' ? 'turn' : 'swipe'));
   }
   // the rest of the game is taught when it first matters (one short line in the top bar)
   lessons() {
@@ -328,34 +336,66 @@ export class Game {
   // ---------------- tutorial ----------------
   tutorialStep(n) {
     const tu = this.tutorial; if (!tu) return;
-    tu.step = n; tu.t = 0;
+    // skip the slide and strike lessons when those moves are switched off
+    while ((n === 3 && !this.moveOn('slide')) || (n === 6 && !this.moveOn('strikeBtn'))) n++;
+    tu.step = n; tu.t = 0; tu.done0 = tu.turns = this.route ? this.route.turns : 0;
     const msgs = [
       ['Drag to Steer', 'drag'],
       ['Collect Energy!', 'orb'],
       ['Swipe Up to Jump!', 'swipe'],
-      ['Tap DASH to Burst!', 'dash'],
-      ['Avoid the Monsters!', 'glow'],
+      ['Swipe Down to Slide!', 'down'],
+      ['A corner is coming. Watch the arrow!', 'turn'],
+      ['Tap DASH to Burst Ahead!', 'dash'],
+      ['Tap STRIKE to Free the Hollow!', 'strike'],
+      ['Avoid the Monsters! Move when they lunge', 'glow'],
     ];
     if (n < msgs.length) this.ui.prompt(msgs[n][0], msgs[n][1]);
     if (n === 1) for (let i = 0; i < 8; i++) this.orbs.spawn(this.p.x, 1, this.p.z - 18 - i * 2.4);
     if (n === 2) { const o = makeObstacle('low'); o.position.set(0, 0, this.p.z - 26); this.scene.add(o); this.obstacles.push(o); tu.barrier = o; }
-    if (n === 3) { this.meter = Math.max(this.meter, 30); }
-    if (n === 4) { this.spawnStalker(true); this.spawnTimers.stalker = 6; }
-    if (n === 5) { this.ui.prompt(null); this.tutorial = null; save.data.tutorialDone = true; persist(); }
+    if (n === 3) { const o = this.place('beam', 0, this.p.z - 28); tu.barrier = o; }
+    if (n === 4) { tu.assist = false; tu.cued = false; this.orbLine(this.p.x, this.p.z - 20, 6); }
+    if (n === 5) { this.meter = Math.max(this.meter, 30); }
+    if (n === 6) {
+      // one lantern-bearer straight ahead to strike
+      const k = this.lanterns.length; this.spawnLantern(); tu.lantern = this.lanterns.length > k ? this.lanterns[k] : null;
+      if (tu.lantern) { tu.lantern.x = Math.max(-2.6, Math.min(2.6, this.p.x)); tu.lantern.z = this.p.z - 30; tu.lantern.root.position.set(tu.lantern.x, tu.lantern.y, tu.lantern.z); }
+    }
+    if (n === 7) { this.spawnStalker(true); this.spawnTimers.stalker = 6; }
+    if (n >= 8) {
+      this.ui.prompt(null); this.tutorial = null; save.data.tutorialDone = true; persist();
+      // a breather before the real run starts
+      this.frontT = Math.max(this.frontT || 0, 14); this.spawnTimers.stalker = Math.max(this.spawnTimers.stalker, 7); this.spawnTimers.moth = Math.max(this.spawnTimers.moth || 0, 10); this.spawnTimers.lantern = Math.max(this.spawnTimers.lantern || 0, 12);
+      this.surgeT = Math.max(this.surgeT || 0, 12); this.leadT = Math.max(this.leadT || 0, 8); this._beatAt = this.time - 3;
+      this.ui.banner("YOU'RE READY!", 'Run clean. Every stumble lets it catch up.');
+    }
   }
   updateTutorial(dt) {
     const tu = this.tutorial; if (!tu) return;
     tu.t += dt;
-    if (tu.step === 0) { tu.moved += Math.abs(this.p.vx) * dt; if (tu.moved > 3 && tu.t > 1) this.tutorialStep(1); }
-    else if (tu.step === 1) { if (tu.orbs >= 5 || tu.t > 6) this.tutorialStep(2); }
-    else if (tu.step === 2) { if (tu.barrier && tu.barrier.position.z > this.p.z + 2) { this.tipDone('jump'); this.tutorialStep(5); } }
-    else if (tu.step === 3) { this.meter = Math.max(this.meter, 26); }
-    else if (tu.step === 4) { if (tu.t > 4.5) this.tutorialStep(5); }
+    const p = this.p, n = tu.step;
+    if (n === 0) {
+      tu.moved += Math.abs(p.vx) * dt; if ((tu.moved > 3 && tu.t > 1) || tu.t > 9) this.tutorialStep(1);
+      if (tu.t > 4.5 && !tu.nag) { tu.nag = true; this.ui.prompt('Drag left or right anywhere on the screen', 'drag'); }
+    }
+    else if (n === 1) { if (tu.orbs >= 5 || tu.t > 7) this.tutorialStep(2); }
+    else if (n === 2 || n === 3) { if (tu.barrier && tu.barrier.position.z > p.z + 2) { this.tipDone(n === 2 ? 'jump' : 'slide'); this.tutorialStep(n + 1); } }
+    else if (n === 4) {
+      const R = this.route, c = R && R.corners[R.seg];
+      if (!R) return this.tutorialStep(5);
+      if (R.turns > tu.turns) { this.ui.pop('NICE TURN!', 'cyan'); this.tipDone('turn'); return this.tutorialStep(5); }
+      if (tu.assist) return tu.t > 2 && this.tutorialStep(5);
+      if ((c && c.kind !== 'bend' ? c.zc - p.z : -999) > -(ROUTE.cueAt || 30) && !tu.cued && c) { tu.cued = true; this.ui.prompt(`Swipe ${c.kind === 'L' ? 'Left' : 'Right'} to Turn!`, 'turn' + c.kind); }
+      // missed it (or too slow): the next corner is taken for you
+      if (p.knockT > 0 || tu.t > 40) { tu.assist = true; tu.t = 0; this.ui.prompt('Swipe toward the arrow just before the corner', 'turn'); }
+    }
+    else if (n === 5) { this.meter = Math.max(this.meter, 26); if (tu.t > 8) this.tutorialStep(6); }
+    else if (n === 6) { if (!tu.lantern || tu.lantern.dead || tu.lantern.z > p.z + 2 || tu.t > 9) { if (tu.lantern && tu.lantern.dead) this.tipDone('strike'); this.tutorialStep(7); } }
+    else if (n === 7) { if (tu.t > 7) this.tutorialStep(8); }
   }
 
   // ---------------- spawning ----------------
   spawnPatterns() {
-    if (this.tutorial && this.tutorial.step < 4) { this.nextPatternZ = Math.min(this.nextPatternZ, this.p.z - 40); return; }
+    if (this.tutorial && this.tutorial.step < 7) { this.nextPatternZ = Math.min(this.nextPatternZ, this.p.z - 40); return; }
     while (this.nextPatternZ > this.p.z - T.spawnAhead) {
       const after = this.exitRoom ? this.exitRoom() : 6; const busy = this.routeBusy(this.nextPatternZ, 8, after);
       if (busy) { const nz = this.safeZ(this.nextPatternZ, after + 1); this.nextPatternZ = nz < this.nextPatternZ ? nz : this.nextPatternZ - 4; continue; }
@@ -364,6 +404,7 @@ export class Game {
       const st = this.stage; const obs = st.obstacles;
       const diff = clamp(this.distance / 1000, 0, 1);
       let r = Math.random(); if (r >= 0.28 && r < 0.48 && this.D && Math.random() > this.D.obstacles.complex) r = 0.1; // simpler patterns on easier levels
+      if (r >= 0.64 && r < 0.8 && this.sty && Math.random() < 0.5) r = 0.9; // Story Mode: fewer tight patterns
       const bossy = this.bossPhase;
       if (bossy) {
         this.orbLine(rand(-HW + 1, HW - 1), z, 7);
@@ -412,7 +453,7 @@ export class Game {
     if (!outlineState.enabled) setOutlines(ch.root, false);
     ch.play('run', 0, { speed: 1.1 });
     const s = { char: ch, x: rand(-HW + 1, HW - 1), z: this.p.z + T.stalkerSpawnBehind, state: 'chase', t: 0, wob: rand(0, 6) };
-    this.dressStalker(s, kind); s.baseScale = ch.root.scale.y;
+    this.dressStalker(s, kind); this.aiDress(s); s.baseScale = ch.root.scale.y;
     this.markActor(ch.root); s.seg = this.segOfZ(s.z);
     if (s.animSpeed) ch.play('run', 0, { speed: s.animSpeed });
     ch.root.position.set(s.x, 0, s.z);
@@ -442,7 +483,7 @@ export class Game {
     for (const l of this.lanterns) {
       if (l.dead) continue;
       l.t += dt; const dz = p.z - l.z; // >0 ahead
-      if (dz > 0 && dz < 30) l.x += clamp(p.x - l.x, -1.7 * dt, 1.7 * dt);
+      if (dz > 3.5 && dz < 30) l.x += clamp(this.pastX(this.sty ? 0.7 : 0.4)[1] - l.x, -(this.sty ? 0.75 : 1.5) * dt, (this.sty ? 0.75 : 1.5) * dt); // follows where you were, so a late swerve beats it
       const glare = dz > 0 && dz < 9;
       l.eye.material.opacity = glare ? 0.7 + Math.sin(l.t * 20) * 0.3 : 0.6;
       l.root.position.set(l.x, l.y + Math.sin(l.t * 2.4) * 0.25, l.z);
@@ -463,7 +504,7 @@ export class Game {
       this.rainT = (this.rainT || 0) - dt;
       if (this.rainT <= 0) {
         this.rainT = every * rand(0.8, 1.2);
-        const x = clamp(p.x + p.vx * 0.9 + rand(-1, 1), -HW + 0.8, HW - 0.8), z = p.z - this.curSpeed * 1.1;
+        const x = clamp(p.x + this.pastX(0.2)[2] * 0.9 + rand(-1, 1), -HW + 0.8, HW - 0.8), z = p.z - this.curSpeed * 1.1;
         const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW.warm, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
         mesh.scale.set(1.6, 2.0, 1); mesh.position.set(x, 12, z);
         const marker = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 28), new THREE.MeshBasicMaterial({ color: 0xff4a6a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
@@ -490,6 +531,7 @@ export class Game {
     const m = { root, x: side * (HW + 5), y: 5.5, z: mz, dead: false, side, passed: false, t: 0 };
     if (!outlineState.enabled) setOutlines(root, false);
     root.position.set(m.x, m.y, m.z); this.scene.add(root); this.moths.push(m);
+    this.aiMothDress(m); this.aiIntro('moth');
     this.ui.warn(side < 0 ? 'left' : 'right');
     audio.sfx('sfx_hiss', 0.4, 1.4);
   }
@@ -561,18 +603,28 @@ export class Game {
     const v = Math.round(base * this.mult * (this.D ? this.D.mult : 1)); this.score += v;
     if (label) this.ui.pop(`${label} +${v}`, cls);
   }
-  bumpCombo(n = 1) { this.combo += n; this.comboT = T.comboTimeout; this.maxCombo = Math.max(this.maxCombo, this.combo); }
+  bumpCombo(n = 1) {
+    // clean moves while it's closing in push it back
+    if (n >= 1 && this.state === 'run' && this.danger && this.danger.on && !this.sty) { this.danger.t += 0.5 * Math.min(n, 2); this.danger.d0 -= 6 * Math.min(n, 2); if (this.time - (this._shakeOffAt || -9) > 2.5) { this._shakeOffAt = this.time; this.ui.pop('SHAKING IT OFF', 'cyan'); } }
+    this.combo += n; this.comboT = T.comboTimeout; this.maxCombo = Math.max(this.maxCombo, this.combo); }
   styleLetter() { let s = 'D'; for (const [l, c] of STYLE) if (this.combo >= c) s = l; return s; }
-  addShake(v) { if (!save.data.settings.reduceFx) this.shake = Math.max(this.shake, v); }
+  addShake(v) { if (!save.data.settings.reduceFx) this.shake = Math.max(this.shake, v * (this.sty ? 0.4 : 1)); }
 
   // every collision goes through here. sev: 'minor' (stumble -> danger -> capture) or 'hard' (run over)
   hitPlayer(kind, sev = 'minor') {
     const p = this.p;
     if (p.invuln > 0 || p.dashT > 0 || p.iframe > 0 || this.dawnT > 0 || this.state !== 'run') return false;
-    if (this.tutorial && this.tutorial.step < 4) { p.stumbleT = 0.5; p.invuln = 0.6; this.player.play('hit', 0.08, { once: true }); return true; }
+    if (this.tutorial) { p.stumbleT = 0.5; p.invuln = 0.6; this.player.play('hit', 0.08, { once: true }); return true; }
     if (sev !== 'hard' && this.tryShield()) return true;
     this.collide(kind, sev);
     return true;
+  }
+  // a glancing hit on an obstacle's edge: costs half the combo and a short stumble, never a capture step
+  scrape(o) {
+    const p = this.p;
+    this.combo = Math.floor(this.combo / 2); p.stumbleT = Math.max(p.stumbleT, 0.25); this.addShake(0.18); this.ui.pop('SCRAPE!', 'bad'); audio.sfx('sfx_hit', 0.35, 1.3);
+    this.shards.burst(p.x, 0.9, p.z - 0.3, [0xffd070, 0xaaaaaa], 8, 3); if (this.gloamNotice) this.gloamNotice('scrape');
+    this.anim && this.anim.event('stumble', { kind: 'side', side: p.x > o.position.x ? 1 : -1 });
   }
   // how bad an obstacle hit is, from the obstacle's own setting (OBST in gamechase.js)
   obstacleSeverity(o, dx) {
@@ -688,8 +740,10 @@ export class Game {
       this.updateLoop(dt);
       this.updateChase(dt);
       this.updateGloam(dt);
+      this.storyUpdate(dt);
       // combo decay
-      if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+      if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) { this.flowEnd(); this.combo = 0; } } // a chain that runs out is banked
+      this.flowTick();
       this.meter = clamp(this.meter, 0, 100);
       if (this.meter >= 100) { this.fullGlowT += dt; if (this.fullGlowT >= 10) this.ui.achieve('brightest'); }
       this.score += speed * dt * 1; // 1 point per metre
@@ -752,8 +806,9 @@ export class Game {
     if (this.mode !== 'stage') return;
     const st = this.stage, L = st.length, d = this.distance;
     const beats = st.beats || [];
-    if (this.beatIdx < beats.length && d >= beats[this.beatIdx][0] * L && !(this.tutorial && this.tutorial.step < 5)) {
-      const [, who, text] = beats[this.beatIdx++]; this.ui.caption(who, text);
+    if (this.beatIdx < beats.length && d >= beats[this.beatIdx][0] * L && !this.tutorial && !(this.time - (this._beatAt || -99) < 7)) {
+      this._beatAt = this.time;
+      const [, who, text] = beats[this.beatIdx++]; this.ui.caption(who, text); if (this.sty) this.storyBeat();
     }
     const p = this.p;
     for (const fr of this.frags) {
@@ -823,6 +878,7 @@ export class Game {
         else if (u.overhead && p.iframe > 0) { /* rolled through */ }
         else if (this.activeSkills && this.activeSkills.glide > 0 && u.h < 2.4) { u.vaulted = true; }
         else if (p.dashT > 0 || this.dawnT > 0) { this.breakObstacle(o); continue; }
+        else if (!u.hitDone && !u.overhead && this.D && dx > u.hx + r * 0.7 - (this.D.collision.graze || 0)) { u.hitDone = true; this.scrape(o); }
         else if (!u.hitDone) { u.hitDone = true; const sev = this.obstacleSeverity(o, dx); if (this.hitPlayer(u.type === 'beam' ? 'beam' : 'obstacle', sev) && u.type !== 'low' && this.state === 'run') this.breakObstacle(o, true); }
       }
       // near miss when we pass it
@@ -858,7 +914,7 @@ export class Game {
     }
     for (const pool of pools) for (const it of pool.items) {
       if (!it.alive) continue;
-      if (it.z > p.z + 8) { it.alive = false; continue; }
+      if (it.z > p.z + 8) { it.alive = false; this.flowMissOrb(); continue; } // a missed orb breaks the light streak
       const dx = it.x - p.x, dy = it.y - (p.y + 1), dz = it.z - p.z;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < magnet * magnet) {
@@ -873,11 +929,11 @@ export class Game {
 
   updatePursuers(dt) {
     const p = this.p; const g = this.glowK;
-    const tutorialHold = this.tutorial && this.tutorial.step < 4;
+    const tutorialHold = this.tutorial && this.tutorial.step < 7;
     const defs = this.stage.pursuers || {};
     if (!tutorialHold && this.dawnT <= 0 && this.state === 'run') {
       for (const [id, def] of Object.entries(defs)) {
-        const maxN = this.bossPhase ? Math.min(1, def.max) : def.max;
+        const maxN = this.bossPhase ? Math.min(1, def.max) : this.sty ? Math.ceil(def.max * 0.5) : def.max;
         const count = id === 'stalker' ? this.stalkers.filter((s) => !s.lead).length : id === 'lantern' ? this.lanterns.length : this.moths.length;
         this.spawnTimers[id] -= dt * (1 + g * T.glowSpawnBonus) * this.songK();
         if (this.spawnTimers[id] <= 0) {
@@ -893,6 +949,8 @@ export class Game {
       const dz = s.z - p.z; s.wob += dt;
       if (s.state === 'chase' || s.state === 'windup' || s.state === 'lunge' || s.state === 'recover') {
         this.steerStalker(s, dt, speed); if (s.dead) continue;
+      } else if (s.state === 'astray') {
+        this.aiAstray(s, dt, speed); if (s.dead) continue; // took the wrong branch at a junction
       } else if (s.state === 'stun') {
         s.t -= dt; s.z -= speed * 0.35 * dt; s.fall = (s.fall || 0) * Math.exp(-dt * 1.5);
         if (s.t <= 0) { s.state = 'chase'; s.fall = 0; s.char.play('run', 0.2, { speed: 1.1 }); }
@@ -903,7 +961,7 @@ export class Game {
       }
       this.updateActorRoute(s, dt);
       s.char.root.position.set(s.x, (s.y || 0) + (s.hover ? s.hover + Math.sin(s.wob * 3) * 0.12 : 0), s.z);
-      s.char.root.rotation.y = s.yawOff || 0;
+      s.char.root.rotation.y = (s.yawOff || 0) - (s.ai ? s.ai.face * 0.8 : 0); // turns its head where it is looking
       if (s.kind === 'brute' && s.state === 'chase' && (s.stepT = (s.stepT || 0) - dt) <= 0) { s.stepT = 0.42; const d = s.z - p.z; if (d < 14 && d > 0) { audio.sfx('sfx_hit', 0.25 * (1 - d / 14), 0.42); this.addShake(0.06 * (1 - d / 14)); } }
       s.char.root.rotation.x = s.state === 'stun' ? -(s.fall || 0) : 0;
       s.char.root.rotation.z = s.state === 'chase' ? clamp(-(s.vx || 0) * 0.03, -0.3, 0.3) : 0;
@@ -917,23 +975,22 @@ export class Game {
       const dz = p.z - m.z; // >0 while moth is ahead
       if (!m.passed) {
         const closing = speed + 9; const tt = Math.max(0.15, dz / closing);
-        const lead = p.x + p.vx * Math.min(0.6, tt);
-        m.x += clamp((lead - m.x) / tt, -14, 14) * dt;
-        m.y += ((1.1) - m.y) / Math.max(0.2, tt) * dt;
+        this.aiMoth(m, dt, tt, speed); // drifts, then a telegraphed straight dive (ai.js)
         m.z += 9 * dt * this.songK();
-        if (dz < -1) m.passed = true;
+        if (dz < -1) this.aiMothPass(m);
         const d = Math.hypot(m.x - p.x, m.z - p.z), dy = Math.abs(m.y - (p.y + (p.slideT > 0 ? 0.2 : 1)));
         if (d < 0.9 && dy < 1.0 && this.state === 'run') { if (this.hitPlayer('moth')) { this.burnMoth(m, true); continue; } }
         if (dz < 0.2 && !m.nearChecked) { m.nearChecked = true; if (d >= 0.9 && d < 2.0 && this.state === 'run') { this.nearMisses++; this.bumpCombo(2); this.addScore(T.nearMissScore, 'NEAR MISS!', 'cyan'); audio.sfx('sfx_near', 0.8); this.slowT = Math.max(this.slowT, T.slowmoNearMiss); } }
       } else {
         m.y += 6 * dt; m.z += 6 * dt;
-        if (m.z > p.z + 20) { m.dead = true; this.scene.remove(m.root); }
+        if (m.z > p.z + 14) this.aiMothDone(m); // may circle back for another dive
       }
       m.root.position.set(m.x, m.y + Math.sin(m.t * 9) * 0.15, m.z);
-      m.root.rotation.z = Math.sin(m.t * 18) * 0.25; m.root.scale.x = 1 + Math.sin(m.t * 18) * 0.18;
+      m.root.rotation.z = Math.sin(m.t * 18) * 0.25; m.root.scale.x = (1 + Math.sin(m.t * 18) * 0.18) * (1 + (m.ph === 'dive' ? 0.25 : 0) + (m.flare || 0) * 0.3);
+      this.aiMothFx(m, dt);
       m.root.rotation.y = Math.PI;
     }
-    this.moths = this.moths.filter((m) => !m.dead);
+    this.aiMothClean(); this.moths = this.moths.filter((m) => !m.dead);
     // boss
     const b = this.boss;
     if (b) {
@@ -952,7 +1009,7 @@ export class Game {
         if (b.slamT <= 0 && this.state === 'run' && this.dawnT <= 0) {
           b.slamT = this.stage.boss.slamEvery * rand(0.85, 1.15) * (b.hp === 1 ? 0.75 : 1) * (this.D ? this.D.boss : 1);
           b.char.play('slam', 0.1, { once: true, speed: 1.4 }); b.anim && b.anim.event('slam');
-          setTimeout(() => { if (this.boss === b && this.state === 'run') { this.spawnRing(b); b.char.play('run', 0.3, { speed: 0.9 }); } }, 450);
+          setTimeout(() => { if (this.boss === b && this.state === 'run') { this.spawnRing(b); b.char.play('run', 0.3, { speed: 0.9 }); } }, this.sty ? 800 : 450);
           if (this.stage.boss.ring !== 'gap') this.ui.warn('jump');
         }
       }
@@ -980,7 +1037,7 @@ export class Game {
   spawnRing(b) {
     const B = this.stage.boss; const g = new THREE.Group();
     const type = B.ring === 'gap' ? 'gap' : B.ring === 'mix' && b.hp < B.hp && Math.random() < 0.5 ? 'gap' : 'jump';
-    const rz = this.p.z + 14; let gapX = 0;
+    const rz = this.p.z + (this.sty ? 18 : 14); let gapX = 0;
     if (type === 'jump') {
       const band = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 0.8, 0.5, 0.35), new THREE.MeshBasicMaterial({ color: 0xff3ac8, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
       band.position.y = 0.25; g.add(band);
@@ -1014,7 +1071,7 @@ export class Game {
     for (let k = 0; k < 10; k++) this.orbs.spawn(rand(-HW + 1, HW - 1), 1, p.z - 10 - k * 3);
     this.onDawnStart();
     if (this.boss && !(this.boss.walk > 0) && this.variant !== 'raid') {
-      const b = this.boss, B = this.stage.boss; b.hp--; b.stagger = 2.2; b.char.play('hit', 0.05, { once: true }); b.anim && b.anim.event('hit', { heavy: true });
+      const b = this.boss, B = this.stage.boss; b.hp--; b.stagger = this.sty ? 3.2 : 2.2; b.char.play('hit', 0.05, { once: true }); b.anim && b.anim.event('hit', { heavy: true });
       this.shards.burst(b.x, 3, b.z, [0xffffff, 0xfff2c0, 0x1a0a2a], 40, 9);
       this.ui.bossBar(b.hp, B.hp); this.addScore(2000, 'MASK CRACK!', 'gold'); this.ui.impact();
       for (const r of this.rings) { r.dead = true; this.scene.remove(r.mesh); }
@@ -1081,7 +1138,8 @@ export class Game {
   }
 
   finish(cleared) {
-    this.state = 'idle'; this.cleanupGloam && this.cleanupGloam();
+    if (cleared) this.flowEnd(false, true); // bank the chain you finished with
+    this.state = 'idle'; this.cleanupGloam && this.cleanupGloam(); this.storyEnd();
     const id = this.mode === 'survival' ? (this.variant && this.variant !== 'pursuit' ? this.variant : 'survival') : this.stage.id;
     const par = this.mode === 'survival' ? SURVIVAL.par : this.stage.par;
     const score = Math.round(this.score);
@@ -1108,7 +1166,7 @@ export class Game {
       cleared, mode: this.mode, stage: this.stage, stageIndex: this.stageIndex, hero: this.hero, score, rank, isPB, best: Math.max(prev, score),
       distance: Math.round(this.distance), orbs: this.orbCount, freed: this.freed, frags: ((save.data.fragments || {})[this.stage.id] || []).length, hasFrags: this.mode === 'stage' && !!this.stage.fragments, nearMisses: this.nearMisses, shatters: this.shatters, maxCombo: Math.floor(this.maxCombo), unlocks,
     });
-    R.variant = this.variant; R.endReason = cleared ? null : this.endReason; this.loopRewards(R);
+    R.variant = this.variant; R.endReason = cleared ? null : this.endReason; this.loopRewards(R); this.flowResults(R);
     R.diff = this.diffId; R.diffName = this.D.name; R.diffMult = this.D.mult;
     if (this.variant !== 'raid' && !this.tutorial && score > 0) {
       const days = R.loop ? R.loop.cycles + 1 : 1;
@@ -1136,3 +1194,8 @@ installLoop(Game);
 installChase(Game);
 installRoute(Game);
 installGloam(Game);
+installAI(Game);
+installStoryMode(Game);
+installFlow(Game);
+// 3.10: the ASMR audio layer (asmr.js, loaded as its own script) wraps game and audio methods
+if (window.LLASMR) window.LLASMR(Game, audio, save, persist);

@@ -63,7 +63,7 @@ export function installChase(Game) {
   P.initChase = function () {
     this.pd = CHASE.normalDist + 6; this.pdTarget = CHASE.normalDist; this.danger = { on: false, t: 0, d0: 0 }; this.lead = null; this.leadT = 2;
     this.surgeT = rand(10, 16); this.surging = 0; this.status = {}; this.fronts = []; this.frontT = this.mode === 'stage' ? rand(16, 22) : rand(9, 13);
-    this.xHist = []; this.stepT = 0; this.crashReason = null;
+    this.xHist = []; this.leadLost = 0; this.aiHabit = { L: 0, R: 0 }; this.stepT = 0; this.crashReason = null;
     document.body.classList.remove('st-blur', 'st-invert', 'st-slow', 'st-daze', 'st-nojump', 'danger');
   };
   P.cleanupChase = function () {
@@ -88,6 +88,7 @@ export function installChase(Game) {
   P.steerStalker = function (s, dt, speed) {
     const p = this.p; const K = KINDS[s.kind] || KINDS.runner; const sk = this.songK() * (this.activeSkills && this.activeSkills.slow > 0 ? 0.7 : 1);
     s.vx = s.vx || 0; s.y = s.y || 0; s.cd = (s.cd || 0) - dt;
+    this.aiPerceive(s, dt); // what it can see, hear and remember (ai.js)
     const z0 = s.z;
     if (s.state === 'chase') {
       if (s.lead) {
@@ -97,51 +98,53 @@ export function installChase(Game) {
       } else {
         let v = speed * (0.975 + this.glowK * T.glowSpeedBonus) * sk * (s.spd || 1) * (this.D ? this.D.monsters.chase : 1);
         const dz = s.z - p.z;
-        if (dz > 16) v += T.rubberBand;
+        if (dz > 16 && this.aiSpeed(s) > 0.94) v += T.rubberBand;
         if (p.dashT > 0) v = speed * 0.9;
         if (s.kind === 'spitter' && dz < 9) v = speed * 0.95;
         s.age = (s.age || 0) + dt; const tired = s.age > 20 || (s.grabs || 0) >= 3; // chasers give up after a while so new ones can come
         if (tired) v = speed * 0.86;
+        v *= this.aiSpeed(s); // unsure monsters slow down
         if (dz < 3.2) v = Math.min(v, speed * 1.0); // hold just behind and look for an opening
         s.z -= v * dt;
         if (dz > 48) { s.dead = true; this.scene.remove(s.char.root); if (s.mark) this.scene.remove(s.mark); return; }
         // decide to grab: needs to be close, roughly in line, and off cooldown
-        if (dz < 3.4 && dz > 0.6 && !tired && s.cd <= 0 && Math.abs(s.x - p.x) < 1.7 && this.state === 'run' && !this.awakened && s.kind !== 'spitter') {
-          s.state = 'windup'; s.t = s.kind === 'elite' ? 0.38 : s.kind === 'brute' ? 0.6 : 0.48;
-          const pr = s.kind === 'elite' || s.kind === 'agile' ? p.x + p.vx * K.antic : p.x; // elites read where you are going
-          s.commitX = clamp(pr, -HW + 0.5, HW - 0.5);
+        if (dz < 3.4 && dz > 0.6 && !tired && s.cd <= 0 && this.aiCanStrike(s) && this.state === 'run' && !this.awakened && s.kind !== 'spitter') {
+          s.state = 'windup'; s.t = s.wT0 = this.aiWindup(s);
+          s.commitX = this.aiCommitX(s, K); // aims where it last saw you (elites and agiles lead the target)
           s.char.play('cast', 0.08, { once: true, speed: 1.4 });
           s.mark = s.mark || this.makeMark(); s.mark.visible = true; this.scene.add(s.mark);
+          this.aiFx(s, 'windup');
           audio.sfx('sfx_hiss', 0.5, 1.3);
         }
       }
       // imperfect lateral steering: react to where you WERE, with inertia (so it can overshoot)
       if (s.dodgeX == null) {
-        const [, hx, hvx] = this.pastX(K.react); let tx = hx + hvx * K.antic + Math.sin(s.wob * 1.1) * 0.35;
-        if (s.lead) tx = hx + Math.sin(s.wob * 0.8) * 0.6;
-        const acc = (tx - s.x) * K.stiff - s.vx * K.damp;
+        const tx = this.aiAimX(s, K); const A = this.aiAccel(s);
+        const acc = clamp((tx - s.x) * K.stiff - s.vx * K.damp, -A, A);
         s.vx = clamp(s.vx + acc * dt, -K.maxLat, K.maxLat);
       } else { s.vx += ((s.dodgeX - s.x) * 14 - s.vx * 6) * dt; if (Math.abs(s.dodgeX - s.x) < 0.2 || s.dodgeT <= 0) s.dodgeX = null; s.dodgeT -= dt; }
       s.x = clamp(s.x + s.vx * dt, -HW + 0.45, HW - 0.45);
     } else if (s.state === 'windup') {
       s.t -= dt; s.z = Math.max(s.z - speed * dt, p.z + 1.2); // stays committed behind you
+      // early in the wind-up it can still correct its aim if it sees you move
+      if (s.t > s.wT0 * 0.6 && s.ai && s.ai.vis) s.commitX = clamp(s.commitX + clamp(this.aiCommitX(s, K) - s.commitX, -this.aiK(s).aim * dt, this.aiK(s).aim * dt), -HW + 0.5, HW - 0.5);
       s.x += (s.commitX - s.x) * Math.min(1, dt * 3);
-      if (s.mark) { s.mark.position.set(s.commitX, 0.06, p.z - 0.2); s.mark.material.opacity = 0.5 + Math.sin(this.time * 30) * 0.3; }
+      if (s.mark) { s.mark.position.set(s.commitX, 0.06, p.z - 0.2); s.mark.material.opacity = s.t > s.wT0 * 0.6 ? 0.35 + Math.sin(this.time * 12) * 0.1 : 0.5 + Math.sin(this.time * 30) * 0.3; }
       if (s.t <= 0) { s.state = 'lunge'; s.t = 0.26; s.char.play('slam', 0.04, { once: true, speed: 1.8 }); }
     } else if (s.state === 'lunge') {
       s.t -= dt; s.z += ((p.z - 0.3) - s.z) * Math.min(1, dt * 14); s.x += (s.commitX - s.x) * Math.min(1, dt * 10); s.z -= speed * dt * 0.2;
       if (s.t <= 0) {
         if (s.mark) s.mark.visible = false;
-        const hit = Math.abs(p.x - s.commitX) < 0.85 && p.y < 1.1 && !(p.slideT > 0 && s.kind !== 'brute');
-        if (hit && this.state === 'run') this.hitPlayer('grab');
-        else if (this.state === 'run') { this.addScore(150, 'DODGED!', 'cyan'); this.bumpCombo(2); this.nearMisses++; }
-        s.state = 'recover'; s.t = 0.9; s.cd = K.cd; s.grabs = (s.grabs || 0) + 1; s.char.play('hit', 0.08, { once: true, speed: 1.1 });
+        s.hitOk = Math.abs(p.x - s.commitX) < 0.85 && p.y < 1.1 && !(p.slideT > 0 && s.kind !== 'brute') && this.state === 'run' && !(p.invuln > 0) && this.hitPlayer('grab');
+        if (!s.hitOk && this.state === 'run' && !(p.invuln > 0)) this.aiDodged(s);
+        this.aiFx(s, s.hitOk ? 'hit' : 'miss');
+        s.state = 'recover'; s.t = this.aiRecover(s, !s.hitOk); s.cd = K.cd; s.grabs = (s.grabs || 0) + 1; s.char.play('hit', 0.08, { once: true, speed: 1.1 });
       }
     } else if (s.state === 'recover') {
       s.t -= dt; s.z -= speed * 0.55 * dt; s.vx *= 0.9; // stumbles back after the grab
       if (s.t <= 0) { s.state = 'chase'; s.char.play('run', 0.2, { speed: 1.1 }); }
     }
-    this.enemyVsObstacles(s, z0, dt);
+    if (!s.hidden) this.enemyVsObstacles(s, z0, dt);
     // visible jump arc for agile hops and blink hops
     if (s.jumpT > 0) { s.jumpT -= dt; const k = 1 - s.jumpT / 0.6; s.y = Math.sin(k * Math.PI) * (s.blink ? 2.4 : 1.6); if (s.jumpT <= 0) { s.y = 0; s.blink = false; } }
     if (s.slideT > 0) { s.slideT -= dt; s.char.root.scale.y = (s.baseScale || 1) * 0.55; if (s.slideT <= 0) s.char.root.scale.y = s.baseScale || 1; }
@@ -204,11 +207,12 @@ export function installChase(Game) {
   P.updateChase = function (dt) {
     const p = this.p; if (this.state !== 'run') return;
     this.recordX();
-    const pursued = this.hasPursuers() && !(this.tutorial && this.tutorial.step < 4) && !this.stage.calm;
+    const pursued = this.hasPursuers() && !(this.tutorial && this.tutorial.step < 7) && !this.stage.calm;
     // lead pursuer: always one Hollow trailing you when this district has pursuers
     if (pursued && !this.boss) {
       if (this.lead && (this.lead.dead || this.lead.state === 'flee' || !this.stalkers.includes(this.lead))) this.lead = null;
-      if (!this.lead && this.dawnT <= 0 && !this.awakened) { this.leadT -= dt; if (this.leadT <= 0) { this.spawnStalker(true, 'runner'); const s = this.stalkers[this.stalkers.length - 1]; s.lead = true; s.z = p.z + 22; this.lead = s; this.leadT = 5; } }
+      // Story Mode: no lead pursuer outside danger
+      if (!this.lead && this.dawnT <= 0 && !this.awakened && !(this.sty && !(this.danger && this.danger.on))) { this.leadT -= dt; if (this.leadT <= 0) { this.spawnStalker(true, 'runner'); const s = this.stalkers[this.stalkers.length - 1]; s.lead = true; s.z = p.z + 22; this.lead = s; this.leadT = 5; } }
     }
     // distance target
     if (this.danger.on) {
@@ -225,6 +229,7 @@ export function installChase(Game) {
       this.pdTarget = this.surging > 0 ? CHASE.surgeDist : CHASE.normalDist;
     }
     if (this.gloamTarget) this.pdTarget = this.gloamTarget(this.pdTarget);
+    this.pdTarget = this.aiLeadTarget(this.pdTarget, dt);
     const sp = this.pdTarget < this.pd ? CHASE.closeSpeed : CHASE.retreatSpeed;
     this.pd += clamp(this.pdTarget - this.pd, -sp * dt, sp * dt);
     this.updateStatus(dt);
@@ -232,11 +237,15 @@ export function installChase(Game) {
   };
   // the only place collisions are judged: minor => danger (or capture), hard => run over
   P.collide = function (kind, sev) {
-    const p = this.p;
+    const p = this.p; let heavy = false;
+    // 3.12: on levels with soft collisions a hard hit becomes a heavy stumble ('first' = only outside danger)
+    if (sev === 'hard' && !this.sty && this.D && (this.D.collision.soft === true || (this.D.collision.soft === 'first' && !(this.danger && this.danger.on)))) { sev = 'minor'; heavy = true; }
+    if (sev === 'hard' && this.sty) sev = 'minor'; // Story Mode: nothing ends the run in one hit
     if (sev === 'hard') { this.crash(kind); return; }
+    if (heavy) { p.knockT = Math.max(p.knockT || 0, 0.75); this.ui.flash('red'); this.ui.pop('HEAVY HIT!', 'bad'); haptics.fire('heavy'); }
     if (this.tryCrane()) return;
-    p.invuln = 1.0; p.stumbleT = CHASE.stumbleTime; this.combo = 0; this.slowT = 0.2;
-    audio.sfx('sfx_hit', 0.9); this.addShake(0.5); this.ui.flash('red'); this.ui.pop('STUMBLE!', 'bad'); haptics.fire('impact');
+    p.invuln = this.sty ? 2.2 : heavy ? 1.6 : 1.0; p.stumbleT = CHASE.stumbleTime * (this.sty ? 0.7 : 1); this.flowEnd(true); this.combo = 0; this.slowT = 0.2; // a stumble saves half the chain
+    audio.sfx('sfx_hit', this.sty ? 0.6 : 0.9); this.addShake(0.5); if (!heavy) this.ui.flash(this.sty ? 'soft' : 'red'); if (!heavy) this.ui.pop(this.sty ? 'OOPS!' : 'STUMBLE!', 'bad'); haptics.fire('impact');
     this.gloamNotice && this.gloamNotice('stumble');
     if (this.anim) this.anim.event('stumble', { kind: kind === 'wall' || kind === 'corner' ? 'side' : kind === 'beam' || kind === 'hanging' || kind === 'gate' ? 'front' : kind === 'obstacle' || kind === 'low' || kind === 'bamboo' ? 'slip' : null, side: p.x > 0 ? 1 : -1 });
     this.player.play('hit', 0.06, { once: true, speed: 1.3 });
@@ -247,13 +256,21 @@ export function installChase(Game) {
       this.danger.strikes = (this.danger.strikes || 1) + 1;
       if (this.danger.strikes >= strikes) { this.capture(); return; }
       // a forgiving level gives one more chance: it lunges closer and recovery starts over
-      this.danger.t = 0; this.danger.d0 = this.distance; this.pd = Math.min(this.pd, CHASE.dangerDist + 0.4);
-      this.ui.banner('IT\'S RIGHT BEHIND YOU!', 'One more stumble and it reaches you'); audio.sfx('sfx_hiss', 1, 0.7); return;
+      if (this.sty) { // Story Mode: it only edges closer, and keeps most of your recovery
+        this.danger.t *= 0.4; this.danger.d0 = this.distance - (this.distance - this.danger.d0) * 0.4; this.pd = Math.min(this.pd, CHASE.dangerDist + 1.2);
+        this.ui.banner('IT\'S GETTING CLOSER', `${strikes - this.danger.strikes} more stumble${strikes - this.danger.strikes > 1 ? 's' : ''} before it reaches you. Run clean and it fades.`); audio.sfx('sfx_hiss', 0.55, 0.7);
+      } else {
+        this.danger.t = 0; this.danger.d0 = this.distance; this.pd = Math.min(this.pd, CHASE.dangerDist + 0.4);
+        this.ui.banner(strikes - this.danger.strikes > 1 ? 'IT\'S GAINING ON YOU!' : 'IT\'S RIGHT BEHIND YOU!', strikes - this.danger.strikes > 1 ? `${strikes - this.danger.strikes} more stumbles and it reaches you` : 'One more stumble and it reaches you'); audio.sfx('sfx_hiss', 1, 0.7);
+      }
+      return;
     }
     this.danger = { on: true, t: 0, d0: this.distance, strikes: 1 }; this.pdTarget = CHASE.dangerDist;
     if (!this.lead && !this.boss) { this.spawnStalker(true, 'runner'); const s = this.stalkers[this.stalkers.length - 1]; s.lead = true; s.z = p.z + 12; this.lead = s; this.pd = 12; }
-    document.body.classList.add('danger'); this.ui.banner('IT\'S CLOSING IN!', 'Recover: don\'t hit anything until it falls back');
-    audio.sfx('sfx_hiss', 1, 0.8); audio.setMusicRate && audio.setMusicRate(1.07);
+    document.body.classList.add('danger');
+    if (this.sty) this.ui.banner('SOMETHING STIRS BEHIND YOU', 'Keep running clean and it will fade away');
+    else this.ui.banner('IT\'S CLOSING IN!', 'Recover: don\'t hit anything until it falls back');
+    audio.sfx('sfx_hiss', this.sty ? 0.5 : 1, 0.8); audio.setMusicRate && audio.setMusicRate(this.sty ? 1.02 : 1.07);
   };
   P.capture = function () {
     const who = this.boss || this.lead; this.crashReason = 'caught';
@@ -307,7 +324,7 @@ export function installChase(Game) {
           f.hitDone = true;
           if (!(p.invuln > 0 || p.dashT > 0 || p.iframe > 0 || this.dawnT > 0 || (this.activeSkills && (this.activeSkills.glide > 0 || this.activeSkills.dash > 0)))) {
             if (this.tryShield()) { /* blocked */ }
-            else if (F.hard) this.crash('beast');
+            else if (F.hard) { if (this.sty) this.collide('beast', 'minor'); else this.collide('beast', 'hard'); }
             else this.applyStatus(F.status, f);
           }
         } else if (!f.passDone && dz > 1) { f.passDone = true; this.addScore(120, 'AVOIDED', 'cyan'); this.bumpCombo(1); }
