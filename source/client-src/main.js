@@ -11,7 +11,7 @@ class RoutePass extends Pass { constructor() { super(); this.needsSwap = false; 
 function draw() { if (composer && QUALITY[quality].bloom) composer.render(); else game.renderWorld(renderer, null); }
 import { GradeShader } from './grade.js';
 import { TUNING, QUALITY, STAGES, HEROES, VERSION } from './config.js';
-import { loadSave, save, persist } from './save.js';
+import { loadSave, save, persist, takeNotices, flush } from './save.js';
 import { loadAll, models, tex, images, setOutlines, outlineState, makeCharacter, cloneStatic } from './assets.js';
 import { makeObstacle } from './world.js';
 import { audio } from './audio.js';
@@ -20,8 +20,11 @@ import { UI } from './ui.js';
 import { Game } from './game.js';
 import { Menu3D } from './menu3d.js';
 import { Story, CHAPTERS, MEMORIES, chapterAfter, chapterMid, seen } from './story.js';
+import { makeAutoQuality, autoQualityWindow } from './autoquality.js';
+import { SceneDirector } from './director.js';
 
 const ui = new UI();
+const director = new SceneDirector();
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -30,7 +33,6 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 400);
 let composer = null, bloom = null, grade = null;
 let quality = 'high'; let lock30 = false; let runStartedAt = 0;
-const TIERS = ['high', 'medium', 'low'];
 let shadowsOn = false;
 
 function applyQuality() {
@@ -98,6 +100,7 @@ async function boot() {
 async function bootInner() {
   await loadSave();
   ui.syncSettings();
+  for (const n of takeNotices()) ui.toast(n.text);
   try { files.list = await (await fetch('assets/list.json', { cache: 'no-cache' })).json(); } catch (e) { files.list = []; }
   for (const a of ['mus_menu', 'mus_game', 'mus_boss', 'mus_story', 'mus_hikari', 'mus_sunrise']) audio.register(a, `assets/audio/${a}.m4a`);
   for (const a of ['sfx_orb', 'sfx_dash', 'sfx_burst', 'sfx_dawn', 'sfx_hit', 'sfx_near', 'sfx_click', 'sfx_hiss']) audio.register(a, `assets/audio/${a}.mp3`);
@@ -106,6 +109,9 @@ async function bootInner() {
   ui.loading(1);
   ui.setArt();
   game = new Game(scene, camera, ui);
+  director.attach(game);
+  // checkpoint: a finished run's rewards go to IndexedDB now, and any save warning is shown
+  director.on((ev) => { if (ev.type === 'runEnd') { flush(); for (const n of takeNotices()) ui.toast(n.text); } });
   menu3d = new Menu3D(game, camera);
   game.beforeBoss = () => {
     const ch = chapterMid(game.stage.id);
@@ -114,7 +120,7 @@ async function bootInner() {
     story.play(ch.id, () => { ui.show('hud'); paused = false; last = performance.now(); game.spawnBoss(); audio.playMusic(game.stage.music); });
     return true;
   };
-  if (new URLSearchParams(location.search).get('debug') === '1') { window.__game = game; window.__menu = menu3d; window.__THREE = THREE; window.__save = save; window.__renderer = renderer; window.__ui = ui; window.__gyro = gyro; window.__storyP = () => story; window.__audio = audio; }
+  if (new URLSearchParams(location.search).get('debug') === '1') { window.__game = game; window.__menu = menu3d; window.__THREE = THREE; window.__save = save; window.__renderer = renderer; window.__ui = ui; window.__director = director; window.__persist = persist; window.__gyro = gyro; window.__storyP = () => story; window.__audio = audio; }
   applyQuality();
   wireGame();
   ui.show('title');
@@ -163,7 +169,7 @@ async function startRun(mode, idx, variant) {
   game.start(mode, idx, heroId, variant);
   applyQuality();
   prewarm();
-  paused = false; runStartedAt = performance.now(); perf.slow = 0;
+  paused = false; runStartedAt = performance.now(); perf.aq.slow = 0; perf.aq.fast = 0;
 }
 let paused = false;
 function wireGame() {
@@ -204,9 +210,10 @@ function wireGame() {
   ui.hooks.resume = () => { paused = false; audio.resume(); ui.show('hud'); last = performance.now(); };
   ui.hooks.restart = () => { audio.resume(); if (lastRun) { if (lastRun.variant === 'raid') { const d = save.data; if (!(d.raid && d.raid.keys > 0)) { ui.toast('No raid key left'); return; } d.raid.keys--; persist(); } startRun(lastRun.mode, lastRun.idx, lastRun.variant); } };
   ui.hooks.next = () => { if (lastRun) startRun('stage', lastRun.idx + 1); };
-  ui.hooks.quit = () => { audio.resume(); paused = false; game.cleanup(); game.state = 'idle'; ui.show('menu'); };
+  ui.hooks.quit = () => { audio.resume(); paused = false; director.abandon('quit'); game.cleanup(); game.state = 'idle'; ui.show('menu'); };
   ui.hooks.quality = () => { const q = save.data.settings.quality; quality = QUALITY[q] ? q : 'high'; applyQuality(); };
   ui.hooks.screen = (name) => {
+    if (name !== 'hud' && name !== 'pause') director.enter(name);
     if (name !== 'loading') audio.unlock();
     if (MENU_LIVE.includes(name)) { if (menu3d.enter()) { document.getElementById('s-menu').classList.add('live'); applyQuality(); } refreshContinue(); }
     else if (name === 'hud' || name === 'story' || name === 'loading') { menu3d.leave(); }
@@ -266,7 +273,7 @@ document.addEventListener('visibilitychange', () => {
 
 // -------- loop --------
 let last = performance.now(), acc = 0, lastRender = 0;
-const perf = { frames: 0, t0: performance.now(), avg: 16.7, slow: 0, fps: 0 };
+const perf = { frames: 0, t0: performance.now(), avg: 16.7, fps: 0, aq: makeAutoQuality('high') };
 function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -292,21 +299,30 @@ function loop(now) {
   perf.frames++;
   if (now - perf.t0 > 2000) {
     perf.fps = perf.frames * 1000 / (now - perf.t0); perf.avg = (now - perf.t0) / perf.frames; perf.frames = 0; perf.t0 = now;
-    // Auto quality: ignore the first 4 s of a run (loading hitches), then step down a tier
-    // after two slow 2-second windows. Never locks to 30 fps.
+    // Auto quality: ignore the first 4 s of a run (loading hitches), then step down a tier after
+    // two slow 2-second windows, and back up after a sustained fast stretch (autoquality.js).
     if (save.data.settings.quality === 'auto' && !paused && game.state === 'run' && now - runStartedAt > 4000) {
-      if (perf.avg > 19.5) perf.slow++; else perf.slow = 0;
-      if (perf.slow >= 2) {
-        const i = TIERS.indexOf(quality);
-        if (i < TIERS.length - 1) { quality = TIERS[i + 1]; applyQuality(); }
-        perf.slow = 0;
-      }
+      perf.aq.tier = quality;
+      const t = autoQualityWindow(perf.aq, perf.avg, now / 1000);
+      if (t) { quality = t; applyQuality(); }
     }
   }
   if (debugOn) {
     const i = renderer.info.render;
-    ui.debug(`FPS ${perf.fps.toFixed(1)}  frame ${frameMs.toFixed(1)} ms\ndraw calls ${i.calls}  tris ${i.triangles}\nquality ${quality}  dpr ${renderer.getPixelRatio().toFixed(2)}\nv${VERSION}`);
+    if (!paused) { frameLog[frameLogN++ % frameLog.length] = frameMs; }
+    const pc = framePercentiles();
+    ui.debug(`FPS ${perf.fps.toFixed(1)}  frame ${frameMs.toFixed(1)} ms\nlast ${pc.n} frames: p50 ${pc.p50} p95 ${pc.p95} p99 ${pc.p99} ms\ndraw calls ${i.calls}  tris ${i.triangles}\nquality ${quality}  dpr ${renderer.getPixelRatio().toFixed(2)}\nv${VERSION}${game.stage ? '  ' + game.stage.id : ''}`);
   }
 }
 const debugOn = new URLSearchParams(location.search).get('debug') === '1';
+// ?debug=1: frame-time percentiles over the last ~10 s of play, for the device baseline
+const frameLog = new Float32Array(600); let frameLogN = 0, pcCache = null, pcAt = 0;
+function framePercentiles() {
+  if (pcCache && frameLogN - pcAt < 30) return pcCache;
+  const n = Math.min(frameLogN, frameLog.length), v = Array.from(frameLog.subarray(0, n)).sort((x, y) => x - y);
+  const q = (k) => (n ? v[Math.min(n - 1, Math.floor(k * n))].toFixed(1) : '-');
+  pcAt = frameLogN; pcCache = { n, p50: q(0.5), p95: q(0.95), p99: q(0.99) };
+  if (window.__game) window.__frames = { ...pcCache, quality, stage: game && game.stage && game.stage.id };
+  return pcCache;
+}
 boot();
