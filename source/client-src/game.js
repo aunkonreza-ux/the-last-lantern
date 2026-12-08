@@ -16,6 +16,7 @@ import { installRoute, ROUTE, LAYER } from './route.js';
 import { installGloam } from './gloam.js';
 import { installAI } from './ai.js';
 import { installStoryMode } from './storymode.js';
+import { installFlow } from './flow.js';
 import { HeroAnimator, BossAnimator, heroMaterials, heroDress, heroDressUpdate } from './anim.js';
 
 const HW = T.streetHalfWidth;
@@ -125,6 +126,7 @@ export class Game {
     this.initGloam();
     this.initRoute();
     this.storyInit();
+    this.flowInit();
     this.initItems();
     this.initCombat();
     this.nextPatternZ = -30;
@@ -696,7 +698,8 @@ export class Game {
       this.updateGloam(dt);
       this.storyUpdate(dt);
       // combo decay
-      if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+      if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) { this.flowEnd(); this.combo = 0; } } // a chain that runs out is banked
+      this.flowTick();
       this.meter = clamp(this.meter, 0, 100);
       if (this.meter >= 100) { this.fullGlowT += dt; if (this.fullGlowT >= 10) this.ui.achieve('brightest'); }
       this.score += speed * dt * 1; // 1 point per metre
@@ -865,7 +868,7 @@ export class Game {
     }
     for (const pool of pools) for (const it of pool.items) {
       if (!it.alive) continue;
-      if (it.z > p.z + 8) { it.alive = false; continue; }
+      if (it.z > p.z + 8) { it.alive = false; this.flowMissOrb(); continue; } // a missed orb breaks the light streak
       const dx = it.x - p.x, dy = it.y - (p.y + 1), dz = it.z - p.z;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < magnet * magnet) {
@@ -1089,6 +1092,7 @@ export class Game {
   }
 
   finish(cleared) {
+    if (cleared) this.flowEnd(false, true); // bank the chain you finished with
     this.state = 'idle'; this.cleanupGloam && this.cleanupGloam(); this.storyEnd();
     const id = this.mode === 'survival' ? (this.variant && this.variant !== 'pursuit' ? this.variant : 'survival') : this.stage.id;
     const par = this.mode === 'survival' ? SURVIVAL.par : this.stage.par;
@@ -1116,7 +1120,7 @@ export class Game {
       cleared, mode: this.mode, stage: this.stage, stageIndex: this.stageIndex, hero: this.hero, score, rank, isPB, best: Math.max(prev, score),
       distance: Math.round(this.distance), orbs: this.orbCount, freed: this.freed, frags: ((save.data.fragments || {})[this.stage.id] || []).length, hasFrags: this.mode === 'stage' && !!this.stage.fragments, nearMisses: this.nearMisses, shatters: this.shatters, maxCombo: Math.floor(this.maxCombo), unlocks,
     });
-    R.variant = this.variant; R.endReason = cleared ? null : this.endReason; this.loopRewards(R);
+    R.variant = this.variant; R.endReason = cleared ? null : this.endReason; this.loopRewards(R); this.flowResults(R);
     R.diff = this.diffId; R.diffName = this.D.name; R.diffMult = this.D.mult;
     if (this.variant !== 'raid' && !this.tutorial && score > 0) {
       const days = R.loop ? R.loop.cycles + 1 : 1;
@@ -1146,3 +1150,4 @@ installRoute(Game);
 installGloam(Game);
 installAI(Game);
 installStoryMode(Game);
+installFlow(Game);

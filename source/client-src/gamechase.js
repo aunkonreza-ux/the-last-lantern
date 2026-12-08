@@ -241,7 +241,7 @@ export function installChase(Game) {
     if (sev === 'hard' && this.sty) sev = 'minor'; // Story Mode: nothing ends the run in one hit
     if (sev === 'hard') { this.crash(kind); return; }
     if (this.tryCrane()) return;
-    p.invuln = this.sty ? 2.2 : 1.0; p.stumbleT = CHASE.stumbleTime * (this.sty ? 0.7 : 1); this.combo = 0; this.slowT = 0.2;
+    p.invuln = this.sty ? 2.2 : 1.0; p.stumbleT = CHASE.stumbleTime * (this.sty ? 0.7 : 1); this.flowEnd(true); this.combo = 0; this.slowT = 0.2; // a stumble saves half the chain
     audio.sfx('sfx_hit', this.sty ? 0.6 : 0.9); this.addShake(0.5); this.ui.flash(this.sty ? 'soft' : 'red'); this.ui.pop(this.sty ? 'OOPS!' : 'STUMBLE!', 'bad'); haptics.fire('impact');
     this.gloamNotice && this.gloamNotice('stumble');
     if (this.anim) this.anim.event('stumble', { kind: kind === 'wall' || kind === 'corner' ? 'side' : kind === 'beam' || kind === 'hanging' || kind === 'gate' ? 'front' : kind === 'obstacle' || kind === 'low' || kind === 'bamboo' ? 'slip' : null, side: p.x > 0 ? 1 : -1 });

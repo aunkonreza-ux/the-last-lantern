@@ -10,7 +10,7 @@ import { gyro } from './gyro.js';
 import { haptics } from './haptics.js';
 import { ITEMS, KEY_ITEMS, CATS, RARITY, KIND, count, hotbar, setSlot, iconStyle } from './items.js';
 
-const $ = (s) => document.querySelector(s);
+export const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 export class UI {
