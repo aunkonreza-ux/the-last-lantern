@@ -22,8 +22,8 @@ export const GLOAM = {
 // per difficulty: how fast it gets interested, how fast it loses you, how many stumbles it takes, how close it dares
 export const GLOAM_DIFF = {
   story:     { heat: 0.4,  decay: 2.4, strikes: 4, near: 1.6 },
-  easy:      { heat: 0.8,  decay: 1.35, strikes: 3, near: 1.18 },
-  normal:    { heat: 1,    decay: 1,   strikes: 2, near: 1 },
+  easy:      { heat: 0.8,  decay: 1.35, strikes: 4, near: 1.18 },
+  normal:    { heat: 1,    decay: 1,   strikes: 3, near: 1 },
   hard:      { heat: 1.15, decay: 0.8, strikes: 2, near: 0.92 },
   nightmare: { heat: 1.3,  decay: 0.7, strikes: 2, near: 0.88 },
 };
@@ -81,7 +81,7 @@ export function installGloam(Game) {
   };
   P.restoreFog = function () { const gl = this.gl; if (gl && gl.fog && gl.fog.obj) { gl.fog.obj.near = gl.fog.near; gl.fog.obj.far = gl.fog.far; } };
   P.gloamActive = function () {
-    return this.state === 'run' && this.hasPursuers && this.hasPursuers() && !this.stage.calm && !(this.tutorial && this.tutorial.step < 4)
+    return this.state === 'run' && this.hasPursuers && this.hasPursuers() && !this.stage.calm && !(this.tutorial && this.tutorial.step < 7)
       && !this.awakened && !(this.dawnT > 0) && !this.bossPhase && this.variant !== 'raid';
   };
   // something it can feel: a mistake. kind: 'stumble' | 'scrape' | 'knock'

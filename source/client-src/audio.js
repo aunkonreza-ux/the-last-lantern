@@ -7,8 +7,10 @@ export class AudioSys {
     this.pendingMusic = null; this.unlocked = false; this.urls = {};
   }
   register(name, url) { this.urls[name] = url; }
-  async unlock() {
-    if (this.unlocked) return;
+  // one unlock at a time: repeated taps share the same promise
+  unlock() { return this.unlocked ? Promise.resolve() : this._unlocking || (this._unlocking = this._unlock().finally(() => this._unlocking = null)); }
+  async _unlock() {
+    if (this.unlocked || this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();

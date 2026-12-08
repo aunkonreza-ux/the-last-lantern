@@ -41,10 +41,32 @@ export class Story {
       el.appendChild(b); return b;
     });
     this.scroll.appendChild(el);
+    this.layoutBubbles(el, this.bubbles);
     requestAnimationFrame(() => { el.classList.add('in'); this.scrollTo(el); });
     this.bi = 0;
     setTimeout(() => this.showBubble(), 380);
     return true;
+  }
+  // a bubble's box in scroll coordinates (centred bubbles are shifted back by half their width)
+  bubRect(b) {
+    const p = b.parentElement;
+    return { x: p.offsetLeft + b.offsetLeft - (/p-(t|b)(\s|$)/.test(b.className) ? b.offsetWidth / 2 : 0), y: p.offsetTop + b.offsetTop, w: b.offsetWidth, h: b.offsetHeight };
+  }
+  bubHit(a, b) { return a.x < b.x + b.w - 4 && b.x < a.x + a.w - 4 && a.y < b.y + b.h - 2 && b.y < a.y + a.h - 2; }
+  // nudge overlapping bubbles apart: top-anchored ones move down, bottom-anchored ones move up
+  layoutBubbles(panel, list) {
+    const H = panel.offsetHeight, placed = [];
+    for (const b of list) {
+      const top = /p-(tl|tr|t)(\s|$)/.test(b.className);
+      for (let k = 0; k < 4; k++) {
+        const me = this.bubRect(b), hit = placed.find((o) => this.bubHit(me, this.bubRect(o)));
+        if (!hit) break;
+        const o = this.bubRect(hit), v = top ? o.y - panel.offsetTop + o.h + 6 : H - (o.y - panel.offsetTop) + 6;
+        if (v + me.h > H + 10) break;
+        if (top) b.style.top = v + 'px'; else b.style.bottom = v + 'px';
+      }
+      placed.push(b);
+    }
   }
   scrollTo(el) {
     const top = el.offsetTop - Math.max(0, (this.scroll.clientHeight - el.offsetHeight) * 0.35);
@@ -52,7 +74,10 @@ export class Story {
   }
   showBubble() {
     if (!this.ch) return;
-    const b = this.bubbles[this.bi]; if (!b) return;
+    const b = this.bubbles[this.bi];
+    // bubbles already shown that this one would cover fade back
+    if (b) { const r = this.bubRect(b); for (const o of this.scroll.querySelectorAll('.mh-b.in')) if (o !== b && this.bubHit(r, this.bubRect(o))) o.classList.add('past'); }
+    if (!b) return;
     b.classList.add('in'); this.bi++;
     if (b.classList.contains('k-shout') && !save.data.settings.reduceFx) { b.parentElement.classList.remove('jolt'); void b.offsetWidth; b.parentElement.classList.add('jolt'); }
   }

@@ -207,7 +207,7 @@ export function installChase(Game) {
   P.updateChase = function (dt) {
     const p = this.p; if (this.state !== 'run') return;
     this.recordX();
-    const pursued = this.hasPursuers() && !(this.tutorial && this.tutorial.step < 4) && !this.stage.calm;
+    const pursued = this.hasPursuers() && !(this.tutorial && this.tutorial.step < 7) && !this.stage.calm;
     // lead pursuer: always one Hollow trailing you when this district has pursuers
     if (pursued && !this.boss) {
       if (this.lead && (this.lead.dead || this.lead.state === 'flee' || !this.stalkers.includes(this.lead))) this.lead = null;
@@ -237,12 +237,15 @@ export function installChase(Game) {
   };
   // the only place collisions are judged: minor => danger (or capture), hard => run over
   P.collide = function (kind, sev) {
-    const p = this.p;
+    const p = this.p; let heavy = false;
+    // 3.12: on levels with soft collisions a hard hit becomes a heavy stumble ('first' = only outside danger)
+    if (sev === 'hard' && !this.sty && this.D && (this.D.collision.soft === true || (this.D.collision.soft === 'first' && !(this.danger && this.danger.on)))) { sev = 'minor'; heavy = true; }
     if (sev === 'hard' && this.sty) sev = 'minor'; // Story Mode: nothing ends the run in one hit
     if (sev === 'hard') { this.crash(kind); return; }
+    if (heavy) { p.knockT = Math.max(p.knockT || 0, 0.75); this.ui.flash('red'); this.ui.pop('HEAVY HIT!', 'bad'); haptics.fire('heavy'); }
     if (this.tryCrane()) return;
-    p.invuln = this.sty ? 2.2 : 1.0; p.stumbleT = CHASE.stumbleTime * (this.sty ? 0.7 : 1); this.flowEnd(true); this.combo = 0; this.slowT = 0.2; // a stumble saves half the chain
-    audio.sfx('sfx_hit', this.sty ? 0.6 : 0.9); this.addShake(0.5); this.ui.flash(this.sty ? 'soft' : 'red'); this.ui.pop(this.sty ? 'OOPS!' : 'STUMBLE!', 'bad'); haptics.fire('impact');
+    p.invuln = this.sty ? 2.2 : heavy ? 1.6 : 1.0; p.stumbleT = CHASE.stumbleTime * (this.sty ? 0.7 : 1); this.flowEnd(true); this.combo = 0; this.slowT = 0.2; // a stumble saves half the chain
+    audio.sfx('sfx_hit', this.sty ? 0.6 : 0.9); this.addShake(0.5); if (!heavy) this.ui.flash(this.sty ? 'soft' : 'red'); if (!heavy) this.ui.pop(this.sty ? 'OOPS!' : 'STUMBLE!', 'bad'); haptics.fire('impact');
     this.gloamNotice && this.gloamNotice('stumble');
     if (this.anim) this.anim.event('stumble', { kind: kind === 'wall' || kind === 'corner' ? 'side' : kind === 'beam' || kind === 'hanging' || kind === 'gate' ? 'front' : kind === 'obstacle' || kind === 'low' || kind === 'bamboo' ? 'slip' : null, side: p.x > 0 ? 1 : -1 });
     this.player.play('hit', 0.06, { once: true, speed: 1.3 });
@@ -258,7 +261,7 @@ export function installChase(Game) {
         this.ui.banner('IT\'S GETTING CLOSER', `${strikes - this.danger.strikes} more stumble${strikes - this.danger.strikes > 1 ? 's' : ''} before it reaches you. Run clean and it fades.`); audio.sfx('sfx_hiss', 0.55, 0.7);
       } else {
         this.danger.t = 0; this.danger.d0 = this.distance; this.pd = Math.min(this.pd, CHASE.dangerDist + 0.4);
-        this.ui.banner('IT\'S RIGHT BEHIND YOU!', 'One more stumble and it reaches you'); audio.sfx('sfx_hiss', 1, 0.7);
+        this.ui.banner(strikes - this.danger.strikes > 1 ? 'IT\'S GAINING ON YOU!' : 'IT\'S RIGHT BEHIND YOU!', strikes - this.danger.strikes > 1 ? `${strikes - this.danger.strikes} more stumbles and it reaches you` : 'One more stumble and it reaches you'); audio.sfx('sfx_hiss', 1, 0.7);
       }
       return;
     }
@@ -321,7 +324,7 @@ export function installChase(Game) {
           f.hitDone = true;
           if (!(p.invuln > 0 || p.dashT > 0 || p.iframe > 0 || this.dawnT > 0 || (this.activeSkills && (this.activeSkills.glide > 0 || this.activeSkills.dash > 0)))) {
             if (this.tryShield()) { /* blocked */ }
-            else if (F.hard) { if (this.sty) this.collide('beast', 'minor'); else this.crash('beast'); }
+            else if (F.hard) { if (this.sty) this.collide('beast', 'minor'); else this.collide('beast', 'hard'); }
             else this.applyStatus(F.status, f);
           }
         } else if (!f.passDone && dz > 1) { f.passDone = true; this.addScore(120, 'AVOIDED', 'cyan'); this.bumpCombo(1); }

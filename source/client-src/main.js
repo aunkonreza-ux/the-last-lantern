@@ -114,7 +114,7 @@ async function bootInner() {
     story.play(ch.id, () => { ui.show('hud'); paused = false; last = performance.now(); game.spawnBoss(); audio.playMusic(game.stage.music); });
     return true;
   };
-  if (new URLSearchParams(location.search).get('debug') === '1') { window.__game = game; window.__menu = menu3d; window.__THREE = THREE; window.__save = save; window.__renderer = renderer; window.__ui = ui; window.__gyro = gyro; window.__audio = audio; }
+  if (new URLSearchParams(location.search).get('debug') === '1') { window.__game = game; window.__menu = menu3d; window.__THREE = THREE; window.__save = save; window.__renderer = renderer; window.__ui = ui; window.__gyro = gyro; window.__storyP = () => story; window.__audio = audio; }
   applyQuality();
   wireGame();
   ui.show('title');

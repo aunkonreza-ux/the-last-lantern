@@ -124,6 +124,8 @@ export class Game {
     this.initLoop(variant);
     this.initChase();
     this.initGloam();
+    // set before the route is built, so the tutorial's first corners are simple L/R turns
+    this.tutorial = (this.mode === 'stage' && this.stageIndex === 0 && !save.data.tutorialDone) ? { step: 0, t: 0, moved: 0, orbs: 0 } : null;
     this.initRoute();
     this.storyInit();
     this.flowInit();
@@ -194,7 +196,7 @@ export class Game {
     else { const D = this.D || diffOf('normal'); base = this.stage.baseSpeed * D.speed.base; ramp = this.stage.speedRamp * D.speed.ramp; }
     const perDay = this.loopOn ? Math.max(0, (this.cycle || 1) - 1) * 0.5 * (this.D ? this.D.speed.perDay : 1) : 0;
     let v = Math.min(max, base + this.distance * ramp + perDay);
-    if (this.tutorial && this.tutorial.step < 4) v *= 0.8;
+    if (this.tutorial && this.tutorial.step < 7) v *= 0.8;
     if (this.p.stumbleT > 0) v *= 0.55;
     if (this.p.knockT > 0) v *= 0.3;
     if (this.p.climbT > 0) v *= 0.55;
@@ -274,7 +276,7 @@ export class Game {
     if (id === 'dash') {
       this.p.dashT = this.hero.dashDuration; audio.sfx('sfx_dash', 0.9);
       this.ui.speedLines(this.hero.dashDuration);
-      if (this.tutorial && this.tutorial.step === 3) this.tutorialStep(4);
+      if (this.tutorial && this.tutorial.step === 5) this.tutorialStep(6);
     } else if (id === 'burst') {
       this.doBurst(); haptics.fire('special'); this.anim && this.anim.event('burst');
     } else if (id === 'dawn') {
@@ -310,7 +312,7 @@ export class Game {
   // contextual tips: one at a time in the top bar, gone after the action or a few seconds,
   // never shown again once learned (or after three showings)
   tip(id, text, kind, info = false) {
-    const t = save.data.tips || (save.data.tips = {}); if (t[id] || this._tip === id) return false;
+    const t = save.data.tips || (save.data.tips = {}); if (this.tutorial || t[id] || this._tip === id) return false;
     if (this._tip && this._tipUntil > this.time) return false; // another tip is still up
     if (this._tipGapUntil > this.time) return false; // a short breather between tips
     if (info) { t[id] = true; persist(); }
@@ -334,34 +336,66 @@ export class Game {
   // ---------------- tutorial ----------------
   tutorialStep(n) {
     const tu = this.tutorial; if (!tu) return;
-    tu.step = n; tu.t = 0;
+    // skip the slide and strike lessons when those moves are switched off
+    while ((n === 3 && !this.moveOn('slide')) || (n === 6 && !this.moveOn('strikeBtn'))) n++;
+    tu.step = n; tu.t = 0; tu.done0 = tu.turns = this.route ? this.route.turns : 0;
     const msgs = [
       ['Drag to Steer', 'drag'],
       ['Collect Energy!', 'orb'],
       ['Swipe Up to Jump!', 'swipe'],
-      ['Tap DASH to Burst!', 'dash'],
-      ['Avoid the Monsters!', 'glow'],
+      ['Swipe Down to Slide!', 'down'],
+      ['A corner is coming. Watch the arrow!', 'turn'],
+      ['Tap DASH to Burst Ahead!', 'dash'],
+      ['Tap STRIKE to Free the Hollow!', 'strike'],
+      ['Avoid the Monsters! Move when they lunge', 'glow'],
     ];
     if (n < msgs.length) this.ui.prompt(msgs[n][0], msgs[n][1]);
     if (n === 1) for (let i = 0; i < 8; i++) this.orbs.spawn(this.p.x, 1, this.p.z - 18 - i * 2.4);
     if (n === 2) { const o = makeObstacle('low'); o.position.set(0, 0, this.p.z - 26); this.scene.add(o); this.obstacles.push(o); tu.barrier = o; }
-    if (n === 3) { this.meter = Math.max(this.meter, 30); }
-    if (n === 4) { this.spawnStalker(true); this.spawnTimers.stalker = 6; }
-    if (n === 5) { this.ui.prompt(null); this.tutorial = null; save.data.tutorialDone = true; persist(); }
+    if (n === 3) { const o = this.place('beam', 0, this.p.z - 28); tu.barrier = o; }
+    if (n === 4) { tu.assist = false; tu.cued = false; this.orbLine(this.p.x, this.p.z - 20, 6); }
+    if (n === 5) { this.meter = Math.max(this.meter, 30); }
+    if (n === 6) {
+      // one lantern-bearer straight ahead to strike
+      const k = this.lanterns.length; this.spawnLantern(); tu.lantern = this.lanterns.length > k ? this.lanterns[k] : null;
+      if (tu.lantern) { tu.lantern.x = Math.max(-2.6, Math.min(2.6, this.p.x)); tu.lantern.z = this.p.z - 30; tu.lantern.root.position.set(tu.lantern.x, tu.lantern.y, tu.lantern.z); }
+    }
+    if (n === 7) { this.spawnStalker(true); this.spawnTimers.stalker = 6; }
+    if (n >= 8) {
+      this.ui.prompt(null); this.tutorial = null; save.data.tutorialDone = true; persist();
+      // a breather before the real run starts
+      this.frontT = Math.max(this.frontT || 0, 14); this.spawnTimers.stalker = Math.max(this.spawnTimers.stalker, 7); this.spawnTimers.moth = Math.max(this.spawnTimers.moth || 0, 10); this.spawnTimers.lantern = Math.max(this.spawnTimers.lantern || 0, 12);
+      this.surgeT = Math.max(this.surgeT || 0, 12); this.leadT = Math.max(this.leadT || 0, 8); this._beatAt = this.time - 3;
+      this.ui.banner("YOU'RE READY!", 'Run clean. Every stumble lets it catch up.');
+    }
   }
   updateTutorial(dt) {
     const tu = this.tutorial; if (!tu) return;
     tu.t += dt;
-    if (tu.step === 0) { tu.moved += Math.abs(this.p.vx) * dt; if (tu.moved > 3 && tu.t > 1) this.tutorialStep(1); }
-    else if (tu.step === 1) { if (tu.orbs >= 5 || tu.t > 6) this.tutorialStep(2); }
-    else if (tu.step === 2) { if (tu.barrier && tu.barrier.position.z > this.p.z + 2) { this.tipDone('jump'); this.tutorialStep(5); } }
-    else if (tu.step === 3) { this.meter = Math.max(this.meter, 26); }
-    else if (tu.step === 4) { if (tu.t > 4.5) this.tutorialStep(5); }
+    const p = this.p, n = tu.step;
+    if (n === 0) {
+      tu.moved += Math.abs(p.vx) * dt; if ((tu.moved > 3 && tu.t > 1) || tu.t > 9) this.tutorialStep(1);
+      if (tu.t > 4.5 && !tu.nag) { tu.nag = true; this.ui.prompt('Drag left or right anywhere on the screen', 'drag'); }
+    }
+    else if (n === 1) { if (tu.orbs >= 5 || tu.t > 7) this.tutorialStep(2); }
+    else if (n === 2 || n === 3) { if (tu.barrier && tu.barrier.position.z > p.z + 2) { this.tipDone(n === 2 ? 'jump' : 'slide'); this.tutorialStep(n + 1); } }
+    else if (n === 4) {
+      const R = this.route, c = R && R.corners[R.seg];
+      if (!R) return this.tutorialStep(5);
+      if (R.turns > tu.turns) { this.ui.pop('NICE TURN!', 'cyan'); this.tipDone('turn'); return this.tutorialStep(5); }
+      if (tu.assist) return tu.t > 2 && this.tutorialStep(5);
+      if ((c && c.kind !== 'bend' ? c.zc - p.z : -999) > -(ROUTE.cueAt || 30) && !tu.cued && c) { tu.cued = true; this.ui.prompt(`Swipe ${c.kind === 'L' ? 'Left' : 'Right'} to Turn!`, 'turn' + c.kind); }
+      // missed it (or too slow): the next corner is taken for you
+      if (p.knockT > 0 || tu.t > 40) { tu.assist = true; tu.t = 0; this.ui.prompt('Swipe toward the arrow just before the corner', 'turn'); }
+    }
+    else if (n === 5) { this.meter = Math.max(this.meter, 26); if (tu.t > 8) this.tutorialStep(6); }
+    else if (n === 6) { if (!tu.lantern || tu.lantern.dead || tu.lantern.z > p.z + 2 || tu.t > 9) { if (tu.lantern && tu.lantern.dead) this.tipDone('strike'); this.tutorialStep(7); } }
+    else if (n === 7) { if (tu.t > 7) this.tutorialStep(8); }
   }
 
   // ---------------- spawning ----------------
   spawnPatterns() {
-    if (this.tutorial && this.tutorial.step < 4) { this.nextPatternZ = Math.min(this.nextPatternZ, this.p.z - 40); return; }
+    if (this.tutorial && this.tutorial.step < 7) { this.nextPatternZ = Math.min(this.nextPatternZ, this.p.z - 40); return; }
     while (this.nextPatternZ > this.p.z - T.spawnAhead) {
       const after = this.exitRoom ? this.exitRoom() : 6; const busy = this.routeBusy(this.nextPatternZ, 8, after);
       if (busy) { const nz = this.safeZ(this.nextPatternZ, after + 1); this.nextPatternZ = nz < this.nextPatternZ ? nz : this.nextPatternZ - 4; continue; }
@@ -569,7 +603,10 @@ export class Game {
     const v = Math.round(base * this.mult * (this.D ? this.D.mult : 1)); this.score += v;
     if (label) this.ui.pop(`${label} +${v}`, cls);
   }
-  bumpCombo(n = 1) { this.combo += n; this.comboT = T.comboTimeout; this.maxCombo = Math.max(this.maxCombo, this.combo); }
+  bumpCombo(n = 1) {
+    // clean moves while it's closing in push it back
+    if (n >= 1 && this.state === 'run' && this.danger && this.danger.on && !this.sty) { this.danger.t += 0.5 * Math.min(n, 2); this.danger.d0 -= 6 * Math.min(n, 2); if (this.time - (this._shakeOffAt || -9) > 2.5) { this._shakeOffAt = this.time; this.ui.pop('SHAKING IT OFF', 'cyan'); } }
+    this.combo += n; this.comboT = T.comboTimeout; this.maxCombo = Math.max(this.maxCombo, this.combo); }
   styleLetter() { let s = 'D'; for (const [l, c] of STYLE) if (this.combo >= c) s = l; return s; }
   addShake(v) { if (!save.data.settings.reduceFx) this.shake = Math.max(this.shake, v * (this.sty ? 0.4 : 1)); }
 
@@ -577,10 +614,17 @@ export class Game {
   hitPlayer(kind, sev = 'minor') {
     const p = this.p;
     if (p.invuln > 0 || p.dashT > 0 || p.iframe > 0 || this.dawnT > 0 || this.state !== 'run') return false;
-    if (this.tutorial && this.tutorial.step < 4) { p.stumbleT = 0.5; p.invuln = 0.6; this.player.play('hit', 0.08, { once: true }); return true; }
+    if (this.tutorial) { p.stumbleT = 0.5; p.invuln = 0.6; this.player.play('hit', 0.08, { once: true }); return true; }
     if (sev !== 'hard' && this.tryShield()) return true;
     this.collide(kind, sev);
     return true;
+  }
+  // a glancing hit on an obstacle's edge: costs half the combo and a short stumble, never a capture step
+  scrape(o) {
+    const p = this.p;
+    this.combo = Math.floor(this.combo / 2); p.stumbleT = Math.max(p.stumbleT, 0.25); this.addShake(0.18); this.ui.pop('SCRAPE!', 'bad'); audio.sfx('sfx_hit', 0.35, 1.3);
+    this.shards.burst(p.x, 0.9, p.z - 0.3, [0xffd070, 0xaaaaaa], 8, 3); if (this.gloamNotice) this.gloamNotice('scrape');
+    this.anim && this.anim.event('stumble', { kind: 'side', side: p.x > o.position.x ? 1 : -1 });
   }
   // how bad an obstacle hit is, from the obstacle's own setting (OBST in gamechase.js)
   obstacleSeverity(o, dx) {
@@ -762,7 +806,8 @@ export class Game {
     if (this.mode !== 'stage') return;
     const st = this.stage, L = st.length, d = this.distance;
     const beats = st.beats || [];
-    if (this.beatIdx < beats.length && d >= beats[this.beatIdx][0] * L && !(this.tutorial && this.tutorial.step < 5)) {
+    if (this.beatIdx < beats.length && d >= beats[this.beatIdx][0] * L && !this.tutorial && !(this.time - (this._beatAt || -99) < 7)) {
+      this._beatAt = this.time;
       const [, who, text] = beats[this.beatIdx++]; this.ui.caption(who, text); if (this.sty) this.storyBeat();
     }
     const p = this.p;
@@ -833,6 +878,7 @@ export class Game {
         else if (u.overhead && p.iframe > 0) { /* rolled through */ }
         else if (this.activeSkills && this.activeSkills.glide > 0 && u.h < 2.4) { u.vaulted = true; }
         else if (p.dashT > 0 || this.dawnT > 0) { this.breakObstacle(o); continue; }
+        else if (!u.hitDone && !u.overhead && this.D && dx > u.hx + r * 0.7 - (this.D.collision.graze || 0)) { u.hitDone = true; this.scrape(o); }
         else if (!u.hitDone) { u.hitDone = true; const sev = this.obstacleSeverity(o, dx); if (this.hitPlayer(u.type === 'beam' ? 'beam' : 'obstacle', sev) && u.type !== 'low' && this.state === 'run') this.breakObstacle(o, true); }
       }
       // near miss when we pass it
@@ -883,7 +929,7 @@ export class Game {
 
   updatePursuers(dt) {
     const p = this.p; const g = this.glowK;
-    const tutorialHold = this.tutorial && this.tutorial.step < 4;
+    const tutorialHold = this.tutorial && this.tutorial.step < 7;
     const defs = this.stage.pursuers || {};
     if (!tutorialHold && this.dawnT <= 0 && this.state === 'run') {
       for (const [id, def] of Object.entries(defs)) {

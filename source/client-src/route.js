@@ -84,6 +84,8 @@ export function installRoute(Game) {
       else if (r < M.bend + M.turn + diff * 0.1 || (prev && prev.kind === 'T')) kind = Math.random() < 0.5 ? 'L' : 'R';
       else kind = 'T';
       const c = { i: R.corners.length, zc: z, kind, ang: kind === 'bend' ? (Math.random() < 0.5 ? 1 : -1) * rand(...ROUTE.bendAngle) : 0, choice: null, done: false, objs: [] };
+      if (kind === 'T' && this.tutorial) kind = Math.random() < 0.5 ? 'L' : 'R'; // the tutorial teaches plain turns only
+      c.kind = kind;
       if (kind === 'T') { const b = Math.random() < 0.5 ? 'L' : 'R'; if (Math.random() < ROUTE.deadChance + diff * 0.15) c.dead = b; else c.risky = b; }
       R.corners.push(c);
       const g = kind === 'bend' ? rand(...ROUTE.bendGap) : rand(...ROUTE.gap) * (1 - diff * 0.35);
@@ -188,7 +190,7 @@ export function installRoute(Game) {
   };
   P.autopilot = function () {
     const p = this.p;
-    return !!((this.tutorial && this.tutorial.step < 5) || this.awakened || this.dawnT > 0 || this.bossPhase || this.cine || this.state === 'cutin' || (p && p.knockT > 0));
+    return !!((this.tutorial && (this.tutorial.step < 4 || this.tutorial.assist)) || this.awakened || this.dawnT > 0 || this.bossPhase || this.cine || this.state === 'cutin' || (p && p.knockT > 0));
   };
   P.turnNear = function () {
     const c = this.nextTurnCorner(); if (!c || this.autopilot()) return false;
