@@ -469,7 +469,7 @@ export function installLoop(Game) {
     // in the second half it starts raining ink
     const hpK = 1 - (this.raidDmg + this.allyDmg) / RAID_BOSS.hp;
     if (hpK < 0.5 && !this.awakened) { this.raidRainT = (this.raidRainT || 2) - dt; if (this.raidRainT <= 0) { this.raidRainT = rand(1.6, 2.4); this.dropAt(clamp(this.p.x + rand(-1.5, 1.5), -HW + 0.8, HW - 0.8), this.p.z - (this.curSpeed || 10) * 1.1, 1.1, 0xff5a8a); } }
-    if (this.raidT > 210 && !this.raidOver) { this.raidOver = 'escaped'; this.ui.banner('THE COLOSSUS RETREATS', 'Time is up'); setTimeout(() => this.state === 'run' && this.clear(), 1200); }
+    if (this.raidT > 210 && !this.raidOver) { this.raidOver = 'escaped'; this.ui.banner('THE COLOSSUS RETREATS', 'Time is up'); this.after(1.2, () => this.state === 'run' && this.clear()); }
   };
   P_.raidCheck = function () {
     const tot = this.raidDmg + this.allyDmg; const b = this.boss; if (!b) return;
@@ -477,7 +477,7 @@ export function installLoop(Game) {
     if (tot >= RAID_BOSS.hp && !this.raidOver) {
       this.raidOver = 'won'; this.defeatAnim(b); this.shards.burst(b.x, 2, b.z, [0xffffff, 0x9a6aff, 0xffd070], 90, 12); this.boss = null; this.bossPhase = false;
       this.ui.flash('white'); this.ui.banner('COLOSSUS DEFEATED', 'You and your 8 allies freed it'); this.addScore(10000, 'RAID CLEAR', 'gold');
-      setTimeout(() => this.state === 'run' && this.clear(), 1800);
+      this.after(1.8, () => this.state === 'run' && this.clear());
     }
   };
 
