@@ -16,7 +16,10 @@ const X = (fn, arg) => page.evaluate(fn, arg);
 const state = () => X(() => { const e = __explore(); const s = __save.data.districts.market; return { active: e.active, ui: __ui.current, scene: __director.scene, x: e.body.x, z: e.body.z, dialog: !!e.dialog, near: e.near && e.near.id, s: JSON.parse(JSON.stringify(s)) }; });
 const closeDialog = () => X(() => { const e = __explore(); let n = 0; while (e.dialog && n++ < 20) e.advance(); });
 const goTo = (x, z) => X(([x, z]) => { const e = __explore(); e.body.x = x; e.body.z = z; e.body.vx = e.body.vz = 0; }, [x, z]);
-const actAt = async (x, z) => { await goTo(x, z); await page.waitForTimeout(150); await X(() => __explore().act()); };
+// Walks with the stick for a fixed amount of game time (steps the mode directly, so a slow CI
+// machine walks the same distance as a fast one).
+const walk = (sec, yaw) => X(([sec, yaw]) => { const e = __explore(); if (yaw !== null) { e.yaw = yaw; e.dragAt = e.time; } e.stick.y = -1; for (let i = 0; i < sec * 60; i++) e.update(1 / 60); e.stick.y = 0; for (let i = 0; i < 30; i++) e.update(1 / 60); }, [sec, yaw]);
+const actAt = async (x, z) => { await goTo(x, z); await X(() => __explore().act()); };
 
 test('menu button opens the district with its arrival line', async () => {
   await page.click('#m-explore');
@@ -29,11 +32,11 @@ test('menu button opens the district with its arrival line', async () => {
 
 test('the stick moves the player and walls stop them', async () => {
   const a = await state();
-  await X(() => { __explore().stick.y = -1; }); await page.waitForTimeout(900); await X(() => { __explore().stick.y = 0; });
+  await walk(0.9, null);
   const b = await state();
   assert.ok(b.z < a.z - 1.5, `moved ${a.z} -> ${b.z}`);
   // the shrine gate is closed: walking north into it stops at the gate
-  await goTo(-16, -20); await X(() => { __explore().yaw = 0; __explore().stick.y = -1; }); await page.waitForTimeout(1200); await X(() => { __explore().stick.y = 0; });
+  await goTo(-16, -20); await walk(1.5, 0);
   const c = await state(); assert.ok(c.z > -22.4, 'blocked by the gate at ' + c.z);
 });
 
@@ -44,7 +47,7 @@ test('lantern puzzle: a wrong order resets, the mural order opens the shrine', a
   await actAt(11.5, -12.8); s = await state(); assert.deepEqual(s.s.lit, ['gold', 'blue']);
   await actAt(-12, -12.8); s = await state(); assert.equal(s.s.shrine, true); await closeDialog();
   // now the gate is open and the memory can be reached on foot
-  await goTo(-16, -20); await X(() => { __explore().yaw = 0; __explore().stick.y = -1; }); await page.waitForTimeout(1300); await X(() => { __explore().stick.y = 0; });
+  await goTo(-16, -20); await walk(1.5, 0);
   s = await state(); assert.ok(s.z < -24, 'walked through the gate to ' + s.z);
   await actAt(-16, -28.5); s = await state(); assert.equal(s.s.memory, true);
   assert.deepEqual(await X(() => __save.data.fragments.market), [0]);
