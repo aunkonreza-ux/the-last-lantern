@@ -22,6 +22,7 @@ import { Menu3D } from './menu3d.js';
 import { Story, CHAPTERS, MEMORIES, chapterAfter, chapterMid, seen } from './story.js';
 import { makeAutoQuality, autoQualityWindow } from './autoquality.js';
 import { SceneDirector } from './director.js';
+import { ExploreMode } from './explore/explore.js';
 
 const ui = new UI();
 const director = new SceneDirector();
@@ -68,6 +69,7 @@ function applyQuality() {
 addEventListener('resize', applyQuality);
 
 let game = null;
+let explore = null;
 const files = { list: [] };
 const has = (f) => files.list.includes(f);
 
@@ -110,6 +112,11 @@ async function bootInner() {
   ui.setArt();
   game = new Game(scene, camera, ui);
   director.attach(game);
+  // Stage 1 preview: walkable Festival Streets. Its chase is the chapter run, and the run hands back to it.
+  explore = new ExploreMode(camera, ui, {
+    startChase: (idx) => startRun('stage', idx, undefined, { returnTo: 'explore' }),
+    exit: () => { director.enter('menu'); ui.show('menu'); },
+  });
   // checkpoint: a finished run's rewards go to IndexedDB now, and any save warning is shown
   director.on((ev) => { if (ev.type === 'runEnd') { flush(); for (const n of takeNotices()) ui.toast(n.text); } });
   menu3d = new Menu3D(game, camera);
@@ -120,7 +127,7 @@ async function bootInner() {
     story.play(ch.id, () => { ui.show('hud'); paused = false; last = performance.now(); game.spawnBoss(); audio.playMusic(game.stage.music); });
     return true;
   };
-  if (new URLSearchParams(location.search).get('debug') === '1') { window.__game = game; window.__menu = menu3d; window.__THREE = THREE; window.__save = save; window.__renderer = renderer; window.__ui = ui; window.__director = director; window.__persist = persist; window.__gyro = gyro; window.__storyP = () => story; window.__audio = audio; }
+  if (new URLSearchParams(location.search).get('debug') === '1') { window.__game = game; window.__menu = menu3d; window.__THREE = THREE; window.__save = save; window.__renderer = renderer; window.__ui = ui; window.__director = director; window.__explore = () => explore; window.__persist = persist; window.__gyro = gyro; window.__storyP = () => story; window.__audio = audio; }
   applyQuality();
   wireGame();
   ui.show('title');
@@ -160,13 +167,15 @@ function refreshContinue() {
   const rb = document.getElementById('m-raids'); if (rb) rb.classList.toggle('locked', !save.data.unlocked.survival);
 }
 let story = null;
-async function startRun(mode, idx, variant) {
-  if (mode === 'stage' && idx === 0 && !seen('prologue')) { story.play('prologue', () => startRun(mode, idx)); return; }
+async function startRun(mode, idx, variant, opts = {}) {
+  if (mode === 'stage' && idx === 0 && !seen('prologue')) { story.play('prologue', () => startRun(mode, idx, variant, opts)); return; }
   let heroId = save.data.hero; if (heroId === 'kenta' && !save.data.unlocked.kenta) heroId = 'suzu';
   const needs = mode === 'stage' && idx > 0 || heroId === 'kenta' || mode === 'survival';
   if (needs && laterPromise) { ui.show('loading'); ui.loading(0.5); await laterPromise; }
-  lastRun = { mode, idx, variant };
+  lastRun = { mode, idx, variant, opts };
+  if (explore && explore.active) explore.leave();
   game.start(mode, idx, heroId, variant);
+  if (opts.returnTo) director.run.returnTo = opts.returnTo;
   applyQuality();
   prewarm();
   paused = false; runStartedAt = performance.now(); perf.aq.slow = 0; perf.aq.fast = 0;
@@ -176,6 +185,7 @@ function wireGame() {
   story = new Story(ui);
   const showResults = ui.results.bind(ui);
   ui.results = (r) => {
+    if (director.run && director.run.returnTo === 'explore') { director.enter('explore'); explore.onChaseEnd(!!r.cleared); return; }
     const ch = r.cleared && r.mode === 'stage' && chapterAfter(r.stage.id);
     if (ch && !seen(ch.id)) { setTimeout(() => story.play(ch.id, () => { showResults(r); }), 300); }
     else showResults(r);
@@ -210,13 +220,13 @@ function wireGame() {
   ui.hooks.resume = () => { paused = false; audio.resume(); ui.show('hud'); last = performance.now(); };
   ui.hooks.restart = () => { audio.resume(); if (lastRun) { if (lastRun.variant === 'raid') { const d = save.data; if (!(d.raid && d.raid.keys > 0)) { ui.toast('No raid key left'); return; } d.raid.keys--; persist(); } startRun(lastRun.mode, lastRun.idx, lastRun.variant); } };
   ui.hooks.next = () => { if (lastRun) startRun('stage', lastRun.idx + 1); };
-  ui.hooks.quit = () => { audio.resume(); paused = false; director.abandon('quit'); game.cleanup(); game.state = 'idle'; ui.show('menu'); };
+  ui.hooks.quit = () => { audio.resume(); paused = false; const back = director.run && !director.run.finished && director.run.returnTo === 'explore'; director.abandon('quit'); game.cleanup(); game.state = 'idle'; if (back) { director.enter('explore'); explore.enter(); } else ui.show('menu'); };
   ui.hooks.quality = () => { const q = save.data.settings.quality; quality = QUALITY[q] ? q : 'high'; applyQuality(); };
   ui.hooks.screen = (name) => {
     if (name !== 'hud' && name !== 'pause') director.enter(name);
     if (name !== 'loading') audio.unlock();
     if (MENU_LIVE.includes(name)) { if (menu3d.enter()) { document.getElementById('s-menu').classList.add('live'); applyQuality(); } refreshContinue(); }
-    else if (name === 'hud' || name === 'story' || name === 'loading') { menu3d.leave(); }
+    else if (name === 'hud' || name === 'story' || name === 'loading' || name === 'explore') { menu3d.leave(); }
   };
   document.getElementById('m-continue').addEventListener('click', () => { audio.sfx('sfx_click', 0.6); menu3d.react('cont'); const i = continueIndex(); setTimeout(() => ui.pickDifficulty(() => startRun('stage', i)), 350); });
   // NEW RUN: a fresh attempt that never touches saved progress. First time ever it starts the story.
@@ -226,6 +236,11 @@ function wireGame() {
     if (fresh) return setTimeout(() => story.play('prologue', () => ui.pickDifficulty(() => startRun('stage', 0))), 300);
     if (save.data.unlocked.survival) return ui.pickDifficulty(() => startRun('survival', 0, 'pursuit'));
     ui.pickDifficulty(() => startRun('stage', 0));
+  });
+  document.getElementById('m-explore').addEventListener('click', async () => {
+    audio.sfx('sfx_click', 0.6);
+    const go = async () => { if (laterPromise) { ui.show('loading'); ui.loading(0.5); await laterPromise; } director.enter('explore'); explore.enter(); };
+    if (!seen('prologue')) story.play('prologue', go); else go();
   });
   document.getElementById('m-diff').addEventListener('click', () => { audio.sfx('sfx_click', 0.6); ui.pickDifficulty(null); });
   for (const b of document.querySelectorAll('#s-menu [data-r]')) b.addEventListener('pointerenter', () => menu3d.react(b.dataset.r));
@@ -278,6 +293,12 @@ function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.1, (now - last) / 1000); last = now;
   const active = ui.current === 'hud' || ui.current === 'pause';
+  if (explore && explore.active && ui.current === 'explore') {
+    const fm = now - lastRender; lastRender = now;
+    explore.update(dt); renderer.info.reset(); explore.render(renderer);
+    if (debugOn) { if (fm < 1000) frameLog[frameLogN++ % frameLog.length] = fm; const pc = framePercentiles(), i = renderer.info.render; ui.debug(`FPS ${(1000 / Math.max(1, fm)).toFixed(0)}  frame ${fm.toFixed(1)} ms\nlast ${pc.n} frames: p50 ${pc.p50} p95 ${pc.p95} p99 ${pc.p99} ms\ndraw calls ${i.calls}  tris ${i.triangles}\nexplore  dpr ${renderer.getPixelRatio().toFixed(2)}\nv${VERSION}`); }
+    return;
+  }
   if (game && !active && menu3d && menu3d.active && ui.current === 'menu') {
     menu3d.update(dt);
     draw();
@@ -309,7 +330,7 @@ function loop(now) {
   }
   if (debugOn) {
     const i = renderer.info.render;
-    if (!paused) { frameLog[frameLogN++ % frameLog.length] = frameMs; }
+    if (!paused && frameMs < 1000) { frameLog[frameLogN++ % frameLog.length] = frameMs; }
     const pc = framePercentiles();
     ui.debug(`FPS ${perf.fps.toFixed(1)}  frame ${frameMs.toFixed(1)} ms\nlast ${pc.n} frames: p50 ${pc.p50} p95 ${pc.p95} p99 ${pc.p99} ms\ndraw calls ${i.calls}  tris ${i.triangles}\nquality ${quality}  dpr ${renderer.getPixelRatio().toFixed(2)}\nv${VERSION}${game.stage ? '  ' + game.stage.id : ''}`);
   }

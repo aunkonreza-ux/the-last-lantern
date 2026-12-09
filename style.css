@@ -523,3 +523,19 @@ body.cap-on .raceboard,body.banner-on .raceboard{opacity:0}
 .mh-b.in.past{opacity:0;transform:scale(.92);transition:opacity .3s,transform .3s}
 /* empty item slots are clutter during a run: show only slots that hold something */
 .hotbar .hb.empty{display:none}
+
+/* ---- explore mode (Stage 1 preview) ---- */
+.screen.explore{background:none;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.ex-top{position:absolute;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);top:calc(var(--st) + 10px);display:flex;gap:10px;align-items:center}
+.ex-back{width:44px;height:44px;border-radius:50%;border:2px solid #1a0a2a;background:#fff7e6;color:#2a1630;font-size:26px;font-weight:900;line-height:1}
+.ex-goal{background:rgba(20,10,34,.72);color:#ffe9c4;padding:7px 12px;border-radius:10px;font-size:13px;font-weight:700;letter-spacing:.02em}
+.ex-stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,233,196,.6);background:rgba(20,10,34,.25);opacity:0;pointer-events:none;transition:opacity .15s}
+.ex-stick.on{opacity:1}
+.ex-stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,233,196,.85);transform:translate(-50%,-50%)}
+.ex-hint{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 10px);text-align:center;color:rgba(255,233,196,.7);pointer-events:none}
+.ex-say{position:absolute;left:calc(var(--sl) + 14px);right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 120px);background:linear-gradient(180deg,#fff7e6,#ffe9c4);color:#2a1630;border:2px solid #1a0a2a;box-shadow:4px 4px 0 #1a0a2a;padding:10px 13px;font-size:15px;line-height:1.4;display:none;max-width:520px;margin:0 auto}
+.ex-say.show{display:block}
+.ex-say.narr{font-style:italic}
+.ex-say .src{display:block;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#c2412f;font-style:normal}
+.ex-act{position:absolute;right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 40px);min-width:96px;height:64px;padding:0 16px;border-radius:32px;border:2px solid #1a0a2a;background:linear-gradient(180deg,#ffd27a,#ff9a4a);color:#1a0a2a;font-weight:900;font-size:14px;letter-spacing:.06em;box-shadow:4px 4px 0 #1a0a2a;opacity:0;pointer-events:none;transition:opacity .15s}
+.ex-act.on{opacity:1;pointer-events:auto}

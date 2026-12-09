@@ -34,7 +34,7 @@ export class SceneDirector {
       r.finished = true; r.outcome = cleared ? 'clear' : 'fail';
       d.finished++;
       const out = finish.apply(this, arguments);
-      d.enter('results');
+      if (d.scene === 'run') d.enter('results');
       d.emit({ type: 'runEnd', run: r });
       return out;
     };
