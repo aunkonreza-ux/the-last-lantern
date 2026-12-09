@@ -155,7 +155,7 @@ export class ExploreMode {
   act() {
     if (!this.active) return;
     if (this.dialog) return this.advance();
-    const n = this.near; if (!n) return;
+    const n = this.near = this.findNear(); if (!n) return; // fresh check: the player may have moved since the last frame
     const s = this.st;
     audio.sfx('sfx_click', 0.5);
     if (n.kind === 'npc') {
