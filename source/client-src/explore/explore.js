@@ -84,7 +84,7 @@ export class ExploreMode {
     // art props over the greybox boxes they replace (the boxes still collide)
     for (const b of D.solids) {
       const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, w = b.maxX - b.minX, d = b.maxZ - b.minZ;
-      if (b.stall) this.prop('mk_stall', cx, cz, { h: 3, w: w + 0.4, d: d + 1, facing: cz < 1.5 ? 0 : Math.PI });
+      if (b.stall) this.prop('mk_stall', cx, cz, { h: 3, w: w + 0.4, d: d + 1 });
       else if (b.altar) this.prop('mk_hokora', cx, cz, { h: 2.6, w: w + 0.4, d: d + 1.2 });
       else if (b.clock) this.artProps.clock = this.prop('mk_clock', cx, cz, { h: 4.8 });
     }
