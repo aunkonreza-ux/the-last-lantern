@@ -61,6 +61,8 @@ export function toonify(root, { outline = 0.018, rim = 1, emissiveBoost = 0 } = 
     const old = mesh.material;
     const mats = Array.isArray(old) ? old : [old];
     const nm = mats.map((m) => {
+      // some generated models bake their colour into the emissive slot instead of the base colour
+      if (!m.map && m.emissiveMap) m.map = m.emissiveMap;
       const t = toonMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || new THREE.Color(0xffffff)), rimStrength: rim, side: THREE.FrontSide });
       if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 2; }
       if (emissiveBoost) { t.emissive = new THREE.Color(0xffffff); t.emissiveMap = m.map; t.emissiveIntensity = emissiveBoost; }
