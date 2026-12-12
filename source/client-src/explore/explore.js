@@ -26,7 +26,7 @@ export class ExploreMode {
     this.camera = camera; this.ui = ui; this.hooks = hooks; this.D = FESTIVAL;
     this.scene = null; this.active = false;
     this.stick = { x: 0, y: 0 }; this.keys = new Set(); this.yaw = 0; this.dragAt = -99; this.time = 0;
-    this.dialog = null; this.near = null; this.events = [];
+    this.dialog = null; this.near = null; this.events = []; this.extras = [];
     this.wireInput();
   }
 
@@ -39,8 +39,8 @@ export class ExploreMode {
     return l;
   }
   // a static art prop, scaled to a height and then down (never up) to fit a footprint
-  prop(name, x, z, { h = 2, w = 0, d = 0, facing = 0 } = {}) {
-    const p = cloneStatic(name, { height: h, outline: 0.012 }); if (!p) return null;
+  prop(name, x, z, { h = 2, w = 0, d = 0, facing = 0, outline = 0.012 } = {}) {
+    const p = cloneStatic(name, { height: h, outline }); if (!p) return null;
     const sz = p.userData.size, sw = facing % Math.PI ? sz.z : sz.x, sd = facing % Math.PI ? sz.x : sz.z;
     const k = Math.min(1, w ? w / sw : 1, d ? d / sd : 1); p.scale.setScalar(k);
     p.position.set(x, 0, z); p.rotation.y = facing; this.scene.add(p); return p;
@@ -90,7 +90,15 @@ export class ExploreMode {
     }
     const T = PROPS.torii; this.prop('mk_torii', T.x, T.z, { h: T.h, w: T.w + 0.6 });
     const Wl = PROPS.well; this.artProps.well = this.prop('mk_well', Wl.x, Wl.z, { h: Wl.h, w: Wl.r * 2.4, d: Wl.r * 2.4, facing: Wl.facing });
-    for (const [x, z, f] of PROPS.posts) this.prop('mk_post', x, z, { h: 2.7, facing: f });
+    for (const [x, z, f] of PROPS.posts) this.prop('mk_post', x, z, { h: 2.7, facing: f, outline: 0 });
+    for (const [m, x, z, h, f] of PROPS.dressing) this.prop(m, x, z, { h, facing: f, outline: 0 }); // small set dressing skips the outline pass to save triangles
+    this.extras = models.mk_villager ? PROPS.extras.map((e, i) => {
+      const c = makeCharacter('mk_villager', { height: 1.6, faceFlip: false });
+      if (c.mixer && !c.has('idle')) { const first = Object.values(c.actions)[0]; if (first) c.actions.idle = first; }
+      c.root.position.set(e.x, 0, e.z); c.root.rotation.y = e.facing; c.loopName = 'idle'; c.play('idle', 0);
+      if (c.mixer) c.mixer.setTime(i * 1.3); // not in step with each other
+      sc.add(c.root); return c;
+    }) : [];
     // the mural and the workshop front are pictures on their buildings
     for (const b of D.solids) {
       const cz = (b.minZ + b.maxZ) / 2, d = b.maxZ - b.minZ;
@@ -134,6 +142,8 @@ export class ExploreMode {
     this.boxes = D.solids.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ }));
     for (const n of D.npcs) this.boxes.push({ minX: n.x - 0.35, maxX: n.x + 0.35, minZ: n.z - 0.35, maxZ: n.z + 0.35 });
     if (this.artProps.well) this.boxes.push({ minX: Wl.x - Wl.r, maxX: Wl.x + Wl.r, minZ: Wl.z - Wl.r, maxZ: Wl.z + Wl.r });
+    for (const [m, x, z, , , r] of PROPS.dressing) if (models[m] && r) this.boxes.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
+    for (const e of this.extras.length ? PROPS.extras : []) this.boxes.push({ minX: e.x - 0.3, maxX: e.x + 0.3, minZ: e.z - 0.3, maxZ: e.z + 0.3 });
     for (const [x, z] of models.mk_post ? PROPS.posts : []) this.boxes.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
     for (const L0 of D.lanterns) this.boxes.push({ minX: L0.x - 0.2, maxX: L0.x + 0.2, minZ: L0.z - 0.2, maxZ: L0.z + 0.2 });
   }
@@ -302,7 +312,7 @@ export class ExploreMode {
     h.root.position.set(b.x, 0, b.z); h.root.rotation.y = b.facing;
     if (b.speed > 0.4) { h.loopName = 'run'; h.play('run', 0.2, { speed: Math.max(0.45, Math.min(1.15, b.speed / 5.6)) }); }
     else { h.loopName = 'idle'; h.play('idle', 0.25); }
-    h.update(dt); for (const n of this.npcs) n.ch.update(dt);
+    h.update(dt); for (const n of this.npcs) n.ch.update(dt); for (const e of this.extras) e.update(dt);
     // camera eases in behind the player while moving, unless the player turned it recently
     if (b.speed > 0.5 && this.time - this.dragAt > CAM.dragIdle) { let d = b.facing - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, CAM.follow * dt * (b.speed / 5.6)); }
     this.placeCamera(Math.min(1, dt * 10));
