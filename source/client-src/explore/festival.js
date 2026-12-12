@@ -35,8 +35,8 @@ export const FESTIVAL = {
   order: ['gold', 'blue', 'red'],
   npcs: [
     { id: 'kenta', name: 'Kenta', model: 'kenta', x: 10.5, z: 8, facing: 2.4 },
-    { id: 'shop', name: 'Oil seller', model: null, color: 0x8a5a3a, x: -7, z: 7.2, facing: 0 },
-    { id: 'fuyu', name: 'Fuyu', model: null, color: 0x4a6a8a, x: 3.2, z: -8.5, facing: -0.6 },
+    { id: 'shop', name: 'Oil seller', model: 'mk_oil', color: 0x8a5a3a, x: -7, z: 7.2, facing: 0 },
+    { id: 'fuyu', name: 'Fuyu', model: 'mk_fuyu', color: 0x4a6a8a, x: 3.2, z: -8.5, facing: -0.6 },
   ],
   spots: [
     { id: 'mural', x: -13.4, z: -1, r: 2.2, label: 'LOOK' },
@@ -45,6 +45,20 @@ export const FESTIVAL = {
     { id: 'memory', x: -16, z: -29.5, r: 2, label: 'REMEMBER', needs: 'shrine' },
     { id: 'chase', x: 0, z: -31.5, r: 3, label: 'FOLLOW THE LIGHT' },
   ],
+};
+
+// District art (Festival Streets art pass). Loaded when the player first walks in; anything
+// missing falls back to the greybox, so the district still plays without it.
+const A = 'district/market/';
+export const ART = {
+  tex: { mk_machiya: A + 'machiya.jpg', mk_stone: A + 'stone.jpg', mk_workshop: A + 'workshop.jpg', mk_mural: A + 'mural.jpg' },
+  models: { mk_oil: A + 'oil.glb', mk_fuyu: A + 'fuyu.glb', mk_stall: A + 'stall.glb', mk_hokora: A + 'hokora.glb', mk_clock: A + 'clock.glb', mk_torii: A + 'torii.glb', mk_well: A + 'well.glb', mk_post: A + 'post.glb' },
+};
+// where the art props stand (solid ones get a collision box)
+export const PROPS = {
+  well: { x: -7, z: -12, r: 0.95, h: 2.6, facing: 0.5 },
+  posts: [[-3.4, 11.5, 0], [3.4, 11.5, Math.PI], [-3.4, -15.5, 0], [3.4, -15.5, Math.PI], [-12.6, 2.5, 0], [12.6, -12.5, Math.PI]],
+  torii: { x: -16, z: -22.5, w: 4.8, h: 4.2 },
 };
 
 // Everything the district says. [who, text]; who '' is narration.
