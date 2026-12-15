@@ -72,6 +72,17 @@ export const PROPS = {
   extras: [{ x: -2.8, z: 3.2, facing: -1.2 }, { x: 8, z: -16.5, facing: 0.8 }],
 };
 
+// Stealth (Stage 1): after the shrine memory, Hollows patrol between the shrine and the north gate.
+// Paths are loops of [x, z] waypoints. Cover crates are solid and block sight.
+export const STEALTH = {
+  checkpoint: { x: -16, z: -20.6, facing: -Math.PI / 2 },
+  hollows: [
+    { id: 'street', path: [[-3, -23.6], [3, -23.6]], wait: 1.4 },
+    { id: 'square', path: [[-9, -17.2], [9, -17.2]], wait: 1.8 },
+  ],
+  cover: [[-8.6, -22.4], [-4.6, -22.3], [3.3, -19.6], [-2.6, -27.2], [2.7, -27.6], [8.2, -15]],
+};
+
 // Everything the district says. [who, text]; who '' is narration.
 export const LINES = {
   arrive: [['', 'Festival Streets. Every clock in the square reads 6:17.']],
@@ -95,4 +106,9 @@ export const LINES = {
   chaseWin: [['', 'You caught the light. Behind you, the square\'s clock ticks once.']], // DRAFT
   chaseLose: [['Suzu', 'Lost her. The light is still there, at the end of the street.']], // DRAFT
   restored: [['', 'The lanterns of Festival Streets burn warm again. 6:18.']],
+  // DRAFT: first stealth
+  stealth: [['', 'Something moves between the lanterns. Hollows, drawn by the memory you woke.'], ['Suzu', 'Quietly, then. Stay out of their sight, walk, and keep out of the light.']],
+  hunted: [['', 'The light at the gate dims and hides. It will not show itself while something is hunting you.']],
+  caught: [['', 'Cold fingers close on your sleeve, and the street goes dark. You wake by the shrine gate.']],
+  caughtStory: [['', 'A Hollow brushes past you and loses interest. Keep going.']],
 };

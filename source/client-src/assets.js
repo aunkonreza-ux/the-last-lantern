@@ -226,7 +226,7 @@ const protoCache = new Map();
 export function cloneStatic(name, { height = 1, outline = 0.015, faceFlip = false } = {}) {
   const tpl = models[name];
   if (!tpl) return null;
-  const key = name + '|' + height;
+  const key = name + '|' + height + '|' + outline;
   let proto = protoCache.get(key);
   if (!proto) {
     const inner = tpl.scene.clone(true);
