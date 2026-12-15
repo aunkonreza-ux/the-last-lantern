@@ -71,6 +71,11 @@ export const STAGES = [
     obstacles: ['crates', 'lantern', 'low'], obstacleGap: [16, 24],
     sideProps: ['lantern'], sideStyle: 'houses', tutorial: true,
     beats: [[0.08, '', 'The clock above the city gate reads 6:17. It has read 6:17 all night.'], [0.3, 'Suzu', 'Hikari! Where are you?!'], [0.5, '', 'A shopkeeper arranges the same display. Again. And again.'], [0.75, 'Suzu', 'Those things want my lantern\'s flame. Keep moving!']],
+    // Stage 1: the chapter's first boss. A duel (duel.js): parry, perfect dodge, stagger, weak point.
+    boss: { id: 'keeper', duel: true, name: 'THE CLOCK KEEPER', hint: 'Step out of the glowing lane, or STRIKE just as the hands land. Hit it right after a sweep.', hp: 3, tint: 0xd8b070, height: 3.4,
+      // DRAFT lines: phases are driven by the hours left on its clock (duel.js phaseOf)
+      phases: [{ lines: [['Clock Keeper', 'Six seventeen. It is always six seventeen.']] }, { lines: [['Clock Keeper', 'If the hands move, she leaves. Everyone leaves.']] }, { lines: [['Suzu', 'Then let them move. I want it to be morning.']] }],
+      cracks: [['', 'Somewhere above the gate, a clock ticks over to 6:18.']] },
     fragments: [0.25, 0.55, 0.85],
     fragText: ['Hikari teaching you to fold your very first paper lantern.', '"Hold it gently, Suzu. Light is fragile."', 'The two of you on the roof, counting lanterns until you fell asleep.'],
   },

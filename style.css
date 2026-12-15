@@ -544,3 +544,7 @@ body.cap-on .raceboard,body.banner-on .raceboard{opacity:0}
 .ex-heat b{font-size:10px;letter-spacing:.14em;color:#ffb0b0}
 .ex-heat span{width:110px;height:6px;border-radius:3px;background:rgba(20,10,34,.7);overflow:hidden}
 .ex-heat i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd27a,#ff3a3a)}
+.bossbar .bar.stag{height:5px;margin-top:4px}
+.bossbar .bar.stag i{background:linear-gradient(90deg,#c8a060,#ffd070);transition:width .12s}
+.bossbar .bar.stag.open i{width:100%!important;background:#fff2c0;animation:stagpulse .3s ease-in-out infinite alternate}
+@keyframes stagpulse{from{opacity:.6}to{opacity:1}}

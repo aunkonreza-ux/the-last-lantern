@@ -12,9 +12,9 @@
   };
   // skill: R reaction secs, miss probabilities
   B.profiles = {
-    casual: { R: 0.55, turnMiss: 0.06, obMiss: 0.1, dodgeMiss: 0.3, jitter: 0.5 },
-    skilled: { R: 0.35, turnMiss: 0.01, obMiss: 0.02, dodgeMiss: 0.08, jitter: 0.2 },
-    novice: { R: 0.75, turnMiss: 0.12, obMiss: 0.18, dodgeMiss: 0.45, jitter: 0.8 },
+    casual: { R: 0.55, turnMiss: 0.06, obMiss: 0.1, dodgeMiss: 0.3, jitter: 0.5, parry: 0, strike: 0.15 },
+    skilled: { R: 0.35, turnMiss: 0.01, obMiss: 0.02, dodgeMiss: 0.08, jitter: 0.2, parry: 0.35, strike: 0.4 },
+    novice: { R: 0.75, turnMiss: 0.12, obMiss: 0.18, dodgeMiss: 0.45, jitter: 0.8, parry: 0, strike: 0.08 },
   };
   B.run = function (opt) {
     const g = __game, S = __save;
@@ -133,10 +133,28 @@
         }
         if (l.type !== 'gap' && !decided.has(l) && l.z - p.z < 3.2 && l.z > p.z) { decided.add(l); if (Math.random() > P.dodgeMiss * 0.6) g.jump(); }
       }
+      // Clock Keeper duel: step out of telegraphed sweeps (skilled players sometimes parry instead),
+      // and strike in the moment after a sweep lands or while the face is open
+      const kd = g.boss && g.boss.duel;
+      if (kd) {
+        const a = kd.atk;
+        if (a && !decided.has(a)) {
+          decided.add(a); M.sweeps = (M.sweeps || 0) + 1;
+          const inZ = (x) => a.zones.some((z) => Math.abs(x - z.x) < z.w / 2 + 0.3);
+          if (P.parry && Math.random() < P.parry) pend.push([a.at - 0.1, () => { if (g.boss && g.boss.duel === kd) { g.strikeDown(); g.strikeUp(); } }]);
+          else if (Math.random() > P.dodgeMiss) pend.push([t + Math.min(P.R, (a.at - t) * 0.8), () => {
+            if (!inZ(p.x)) return; let best = null;
+            for (let x = -3.7; x <= 3.7; x += 0.3) if (!inZ(x) && (best == null || Math.abs(x - p.x) < Math.abs(best - p.x))) best = x;
+            if (best != null) p.targetX = best;
+          }]);
+        }
+        if ((kd.openT > 0 || kd.state === 'broken' || kd.D.anyTime) && g.cb && g.cb.gapT <= 0 && Math.random() < P.strike) { g.strike(); M.strikes = (M.strikes || 0) + 1; }
+      }
       // use Dawnbreak on bosses when the glow is full
       if (g.bossPhase && g.boss && !(g.boss.walk > 0) && g.canUse && g.canUse('dawn') && Math.random() < 0.02) { M.dawns=(M.dawns||0)+1; g.useAbility('dawn'); }
       // metrics
       if (g.bossPhase) M.bossT = (M.bossT||0) + dt;
+      if (kd) M.duelStats = { ...kd.stats };
       const st = g.gloamStage ? g.gloamStage() : 'quiet';
       const gst = g.gloamActive && g.gloamActive() ? st : 'quiet';
       M.gl[gst] = (M.gl[gst] || 0) + dt;
@@ -151,7 +169,7 @@
     M.endReason = g.endReason || g.crashReason;
     M.cleared = !!(g.stageClear || g.cleared || (g.endReason === 'clear') || (g.endReason === 'win'));
     M.time = +g.time.toFixed(1); M.dist = Math.round(g.distance); M.len = g.stage && g.stage.length;
-    M.energy = Math.round(g.energyTotal || 0); M.bossHp = g.boss ? g.boss.hp : null; M.bossT = +(M.bossT||0).toFixed(1); M.orbs = g.orbCount;
+    M.energy = Math.round(g.energyTotal || 0); M.bossHp = g.boss ? g.boss.hp : null; const kd = g.boss && g.boss.duel; if (kd || M.sweeps) M.duel = kd ? kd.stats : M.duelStats; M.bossT = +(M.bossT||0).toFixed(1); M.orbs = g.orbCount;
     for (const k in M.gl) M.gl[k] = +M.gl[k].toFixed(1);
     M.dangerT = +M.dangerT.toFixed(1); M.longestQuiet = +M.longestQuiet.toFixed(1); M.statusT = +M.statusT.toFixed(1);
     M.banners = M.banners.map(b => b[1]).filter(b => b !== 'DAWNBREAK UNLOCKED').slice(0, 40);
