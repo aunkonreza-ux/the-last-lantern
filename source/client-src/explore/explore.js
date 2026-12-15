@@ -8,7 +8,8 @@ import { save, persist } from '../save.js';
 import { audio } from '../audio.js';
 import { makeBody, stepBody, stickToWorld } from './controller.js';
 import { clearCamera } from './collide.js';
-import { FESTIVAL, LINES, ART, PROPS } from './festival.js';
+import { FESTIVAL, LINES, ART, PROPS, STEALTH } from './festival.js';
+import { makeHollow, stepHollow, calm, inLight, stealthDiff, HOLLOW } from './stealth.js';
 
 const $ = (s) => document.querySelector(s);
 const CAM = { dist: 6, height: 2.9, look: 1.25, follow: 1.6, dragIdle: 1.5 };
@@ -26,7 +27,7 @@ export class ExploreMode {
     this.camera = camera; this.ui = ui; this.hooks = hooks; this.D = FESTIVAL;
     this.scene = null; this.active = false;
     this.stick = { x: 0, y: 0 }; this.keys = new Set(); this.yaw = 0; this.dragAt = -99; this.time = 0;
-    this.dialog = null; this.near = null; this.events = []; this.extras = [];
+    this.dialog = null; this.near = null; this.events = []; this.extras = []; this.hollows = null; this.heat = 0;
     this.wireInput();
   }
 
@@ -145,8 +146,79 @@ export class ExploreMode {
     for (const [m, x, z, , , r] of PROPS.dressing) if (models[m] && r) this.boxes.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
     for (const e of this.extras.length ? PROPS.extras : []) this.boxes.push({ minX: e.x - 0.3, maxX: e.x + 0.3, minZ: e.z - 0.3, maxZ: e.z + 0.3 });
     for (const [x, z] of models.mk_post ? PROPS.posts : []) this.boxes.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
+    for (const [x, z] of STEALTH.cover) {
+      this.boxes.push({ minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5 });
+      const c = cloneStatic('crates', { height: 1.3, outline: 0 }); if (c) { c.position.set(x, 0, z); c.rotation.y = (x * 7) % 1.5; sc.add(c); }
+      else { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1.3, 1), woodMat); m.position.set(x, 0.65, z); sc.add(m); }
+    }
+    this.buildHollows();
     for (const L0 of D.lanterns) this.boxes.push({ minX: L0.x - 0.2, maxX: L0.x + 0.2, minZ: L0.z - 0.2, maxZ: L0.z + 0.2 });
   }
+  // Hollow figures, their awareness eyes and their sight cones on the ground. Hidden until stealth starts.
+  buildHollows() {
+    const cone = new THREE.CircleGeometry(HOLLOW.range, 24, Math.PI / 2 - HOLLOW.fov, HOLLOW.fov * 2); cone.rotateX(-Math.PI / 2);
+    this.hollowObjs = STEALTH.hollows.map(() => {
+      const ch = makeCharacter('stalker', { height: 1.85, fallbackColor: 0x2a1a3a });
+      ch.loopName = 'run'; ch.play('run', 0);
+      const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW.warm, color: 0xffc040, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+      eye.scale.setScalar(0.6); eye.position.y = 2.05; ch.root.add(eye);
+      const fan = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: 0xffe070, transparent: true, opacity: 0.1, depthWrite: false }));
+      fan.position.y = 0.04; fan.renderOrder = 2;
+      ch.root.visible = fan.visible = false; this.scene.add(ch.root); this.scene.add(fan);
+      return { ch, eye, fan };
+    });
+  }
+  // Hikari's light won't show itself while a Hollow is onto you: lose them first
+  get hunted() { return !!(this.hollows && this.hollows.some((h) => h.aw >= 0.3)); }
+  get stealthOn() { const s = this.st; return !!(s.shrine && s.memory && !s.chase); }
+  // start or stop the patrols to match the saved state
+  syncStealth() {
+    const on = this.stealthOn;
+    if (on && !this.hollows) this.hollows = STEALTH.hollows.map(makeHollow);
+    if (!on) this.hollows = null;
+    for (const o of this.hollowObjs || []) o.ch.root.visible = o.fan.visible = on;
+    const el = $('#ex-heat'); if (el) el.classList.toggle('on', on);
+    if (!on) this.heat = 0;
+  }
+  caught(h) {
+    const D = stealthDiff(save.data.difficulty);
+    this.emit('caught'); audio.sfx('sfx_hiss', 0.6, 0.7);
+    if (D.caught === 'nudge') {
+      // Story: a scare and a push away, never a reset
+      const dx = this.body.x - h.x, dz = this.body.z - h.z, d = Math.hypot(dx, dz) || 1;
+      this.body.x += dx / d * 1.6; this.body.z += dz / d * 1.6; this.body.vx = this.body.vz = 0;
+      calm(h); h.pause = 2.5;
+      if (!this.st.nudged) { this.st.nudged = true; persist(); this.say(LINES.caughtStory); }
+      return;
+    }
+    const C = STEALTH.checkpoint;
+    this.body.x = C.x; this.body.z = C.z; this.body.facing = C.facing; this.body.vx = this.body.vz = 0; this.yaw = C.facing;
+    this.hollows = STEALTH.hollows.map(makeHollow); this.heat = 0;
+    this.st.caught = (this.st.caught || 0) + 1; persist();
+    this.snapCamera(); this.say(LINES.caught);
+  }
+  updateHollows(dt) {
+    if (!this.hollows) return;
+    const D = stealthDiff(save.data.difficulty), b = this.body, s = this.st;
+    const lights = s.shrine ? this.D.lanterns : this.D.lanterns.filter((L) => s.lit.includes(L.id));
+    const player = { x: b.x, z: b.z, speed: b.speed, running: b.speed > 3.5, lit: inLight(b.x, b.z, lights) };
+    const boxes = this.solidBoxes(); let heat = 0, hit = null;
+    for (const h of this.hollows) {
+      if (!this.dialog && stepHollow(h, player, boxes, this.D.bounds, D, dt) === 'caught' && !hit) hit = h;
+      heat = Math.max(heat, h.aw);
+    }
+    this.heat += (heat - this.heat) * Math.min(1, dt * 6);
+    this.hollows.forEach((h, i) => {
+      const o = this.hollowObjs[i]; o.ch.root.position.set(h.x, 0, h.z); o.ch.root.rotation.y = h.facing;
+      o.fan.position.set(h.x, 0.04, h.z); o.fan.rotation.y = h.facing;
+      o.ch.play('run', 0.2, { speed: h.speed > 0.1 ? Math.max(0.35, Math.min(1.1, h.speed / 4.5)) : 0.15 }); o.ch.update(dt);
+      const c = h.st === 'alert' ? 0xff3a3a : h.st === 'patrol' ? 0xffd27a : 0xffa030;
+      o.eye.material.color.setHex(c); o.eye.material.opacity = 0.35 + h.aw * 0.65; o.fan.material.color.setHex(c); o.fan.material.opacity = 0.12 + h.aw * 0.16;
+    });
+    const bar = $('#ex-heat i'); if (bar) bar.style.width = Math.round(this.heat * 100) + '%';
+    if (hit) this.caught(hit);
+  }
+
   addSolid(b, mat, roofMat, bare = false) {
     const h = b.h || 3, w = b.maxX - b.minX, d = b.maxZ - b.minZ;
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), b.stall ? toonMaterial({ color: 0x6b4a32 }) : mat);
@@ -171,11 +243,12 @@ export class ExploreMode {
     const g = this.clockCanvas.getContext('2d'); g.fillStyle = '#1a1030'; g.fillRect(0, 0, 128, 64); g.fillStyle = s.restored ? '#ffd27a' : '#d8f6ff'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.restored ? '6:18' : '6:17', 64, 34); this.clockTex.needsUpdate = true;
     this.scene.fog.color.set(s.restored ? 0x8a5a6a : D.fog); this.scene.background.set(s.restored ? 0x8a5a6a : D.fog);
     this.hemi.intensity = s.restored ? 1.6 : 1.25;
+    this.syncStealth();
     this.updateGoal();
   }
   updateGoal() {
     const s = this.st;
-    const goal = !s.shrine ? 'Find a way into the shrine' : !s.memory ? 'Something waits in the shrine' : !s.chase ? 'Follow Hikari\'s light through the north gate' : 'Festival Streets is awake again';
+    const goal = !s.shrine ? 'Find a way into the shrine' : !s.memory ? 'Something waits in the shrine' : !s.chase ? (this.hollows ? 'Slip past the Hollows to the north gate' : 'Follow Hikari\'s light through the north gate') : 'Festival Streets is awake again';
     const el = $('#ex-goal'); if (el) el.textContent = goal;
   }
 
@@ -231,8 +304,9 @@ export class ExploreMode {
       this.emit('talk:' + n.id); return this.say(lines);
     }
     if (n.kind === 'lantern') return this.light(n.id);
+    if (n.id === 'chase' && this.hunted) { this.emit('hunted'); return this.say(LINES.hunted); }
     if (n.id === 'chase') { this.savePos(); this.emit('chase'); return this.hooks.startChase(this.D.stage); }
-    if (n.id === 'memory') { s.memory = true; const fr = save.data.fragments || (save.data.fragments = {}); const list = fr[this.D.id] || (fr[this.D.id] = []); if (!list.includes(0)) list.push(0); const mem = save.data.memories || (save.data.memories = {}); mem[this.D.id] = [...new Set([...(mem[this.D.id] || []), 0])].sort(); persist(); audio.sfx('sfx_dawn', 0.5, 1.2); this.applyState(); this.emit('memory'); return this.say(LINES.memory, () => this.checkRestored()); }
+    if (n.id === 'memory') { s.memory = true; const fr = save.data.fragments || (save.data.fragments = {}); const list = fr[this.D.id] || (fr[this.D.id] = []); if (!list.includes(0)) list.push(0); const mem = save.data.memories || (save.data.memories = {}); mem[this.D.id] = [...new Set([...(mem[this.D.id] || []), 0])].sort(); persist(); audio.sfx('sfx_dawn', 0.5, 1.2); this.applyState(); this.emit('memory'); return this.say(LINES.memory, () => { this.checkRestored(); if (this.stealthOn) { this.emit('stealth'); this.say(LINES.stealth); } }); }
     if (n.id === 'clock') return this.say(s.restored ? LINES.clockAfter : LINES.clock);
     if (LINES[n.id]) return this.say(LINES[n.id]);
   }
@@ -313,6 +387,7 @@ export class ExploreMode {
     if (b.speed > 0.4) { h.loopName = 'run'; h.play('run', 0.2, { speed: Math.max(0.45, Math.min(1.15, b.speed / 5.6)) }); }
     else { h.loopName = 'idle'; h.play('idle', 0.25); }
     h.update(dt); for (const n of this.npcs) n.ch.update(dt); for (const e of this.extras) e.update(dt);
+    this.updateHollows(dt);
     // camera eases in behind the player while moving, unless the player turned it recently
     if (b.speed > 0.5 && this.time - this.dragAt > CAM.dragIdle) { let d = b.facing - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, CAM.follow * dt * (b.speed / 5.6)); }
     this.placeCamera(Math.min(1, dt * 10));

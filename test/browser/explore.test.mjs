@@ -54,6 +54,33 @@ test('lantern puzzle: a wrong order resets, the mural order opens the shrine', a
   await closeDialog();
 });
 
+test('after the memory Hollows patrol: caught on Normal means the shrine gate, on Story only a nudge', async () => {
+  const info = await X(() => ({ n: __explore().hollows && __explore().hollows.length, goal: document.querySelector('#ex-goal').textContent, heat: document.querySelector('#ex-heat').classList.contains('on') }));
+  assert.equal(info.n, 2); assert.match(info.goal, /Hollows/); assert.ok(info.heat, 'heat bar shown');
+  const was = await X(() => __save.data.difficulty);
+  // stand 2.5 m in front of the street patrol and wait
+  const standBefore = (diff) => X((diff) => {
+    __save.data.difficulty = diff; const e = __explore(); e.events.length = 0;
+    const h = e.hollows[0]; h.pause = 0; e.body.x = h.x - Math.sin(h.facing) * 2.5; e.body.z = h.z - Math.cos(h.facing) * 2.5; e.body.vx = e.body.vz = 0;
+    for (let i = 0; i < 600 && !e.events.includes('caught'); i++) e.update(1 / 60);
+    return { caught: e.events.includes('caught'), x: e.body.x, z: e.body.z, n: e.st.caught || 0, dialog: !!e.dialog };
+  }, diff);
+  const a = await standBefore('normal');
+  assert.ok(a.caught, 'caught on Normal'); assert.deepEqual([a.x, a.z], [-16, -20.6]); assert.equal(a.n, 1); assert.ok(a.dialog);
+  await closeDialog();
+  const b = await standBefore('story');
+  assert.ok(b.caught, 'touched on Story'); assert.notDeepEqual([b.x, b.z], [-16, -20.6]); assert.equal(b.n, 1, 'no reset on Story');
+  await closeDialog();
+  // the north gate won't start the chase while a Hollow is onto you
+  await X(() => { __explore().hollows[0].aw = 0.8; });
+  await actAt(0, -31);
+  assert.equal(await X(() => __game.state === 'run'), false);
+  assert.match(await page.textContent('#ex-say'), /hunting you/);
+  await closeDialog();
+  await X(() => { for (const h of __explore().hollows) h.aw = 0; });
+  await X((was) => { __save.data.difficulty = was; }, was);
+});
+
 test('the north gate starts the chapter 1 chase, and clearing it returns to a restored district', async () => {
   await actAt(0, -31);
   await page.waitForFunction(() => __game.state === 'run');
