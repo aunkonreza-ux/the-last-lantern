@@ -239,7 +239,12 @@ function wireGame() {
   });
   document.getElementById('m-explore').addEventListener('click', async () => {
     audio.sfx('sfx_click', 0.6);
-    const go = async () => { if (laterPromise) { ui.show('loading'); ui.loading(0.5); await laterPromise; } director.enter('explore'); explore.enter(); };
+    const go = async () => {
+      // the district's own art downloads the first time the player walks in
+      const art = explore.scene ? [] : explore.artList().filter((it) => has(`${it.file}`));
+      if (laterPromise || art.length) { ui.show('loading'); ui.loading(0.3); await Promise.all([laterPromise, loadAll(art, (p) => ui.loading(0.3 + p * 0.65))]); }
+      director.enter('explore'); explore.enter();
+    };
     if (!seen('prologue')) story.play('prologue', go); else go();
   });
   document.getElementById('m-diff').addEventListener('click', () => { audio.sfx('sfx_click', 0.6); ui.pickDifficulty(null); });

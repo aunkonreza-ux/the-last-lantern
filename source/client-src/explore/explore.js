@@ -2,13 +2,13 @@
 // the lantern puzzle, open the shrine, and start the chapter 1 chase from the north gate.
 // It owns its own THREE.Scene, so the runner's world is never touched.
 import * as THREE from 'three';
-import { tex, makeCharacter, cloneStatic, toonMaterial } from '../assets.js';
+import { tex, models, makeCharacter, cloneStatic, toonMaterial } from '../assets.js';
 import { GLOW } from '../world.js';
 import { save, persist } from '../save.js';
 import { audio } from '../audio.js';
 import { makeBody, stepBody, stickToWorld } from './controller.js';
 import { clearCamera } from './collide.js';
-import { FESTIVAL, LINES } from './festival.js';
+import { FESTIVAL, LINES, ART, PROPS } from './festival.js';
 
 const $ = (s) => document.querySelector(s);
 const CAM = { dist: 6, height: 2.9, look: 1.25, follow: 1.6, dragIdle: 1.5 };
@@ -26,8 +26,30 @@ export class ExploreMode {
     this.camera = camera; this.ui = ui; this.hooks = hooks; this.D = FESTIVAL;
     this.scene = null; this.active = false;
     this.stick = { x: 0, y: 0 }; this.keys = new Set(); this.yaw = 0; this.dragAt = -99; this.time = 0;
-    this.dialog = null; this.near = null; this.events = [];
+    this.dialog = null; this.near = null; this.events = []; this.extras = [];
     this.wireInput();
+  }
+
+  // ---------- art ----------
+  // what to download before the first build; main.js filters it by the files the build shipped
+  artList() {
+    const l = [];
+    for (const [name, file] of Object.entries(ART.tex)) if (!tex[name]) l.push({ kind: 'tex', name, file });
+    for (const [name, file] of Object.entries(ART.models)) if (!models[name]) l.push({ kind: 'model', name, file });
+    return l;
+  }
+  // a static art prop, scaled to a height and then down (never up) to fit a footprint
+  prop(name, x, z, { h = 2, w = 0, d = 0, facing = 0, outline = 0.012 } = {}) {
+    const p = cloneStatic(name, { height: h, outline }); if (!p) return null;
+    const sz = p.userData.size, sw = facing % Math.PI ? sz.z : sz.x, sd = facing % Math.PI ? sz.x : sz.z;
+    const k = Math.min(1, w ? w / sw : 1, d ? d / sd : 1); p.scale.setScalar(k);
+    p.position.set(x, 0, z); p.rotation.y = facing; this.scene.add(p); return p;
+  }
+  // a picture on a building face; facing is the direction it looks
+  panel(name, x, y, z, w, h, facing) {
+    const t = tex[name]; if (!t) return null;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toonMaterial({ map: t, color: 0xffffff, rimStrength: 0 }));
+    m.position.set(x, y, z); m.rotation.y = facing; this.scene.add(m); return m;
   }
 
   // ---------- building ----------
@@ -46,10 +68,43 @@ export class ExploreMode {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, L + 40), toonMaterial({ map: gT || null, color: gT ? 0xffffff : 0x445066, rimStrength: 0 }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(cx, 0, cz); sc.add(ground);
     // buildings, walls, stalls
-    const wT = tex[D.wall] && tex[D.wall].clone(); if (wT) { wT.wrapS = wT.wrapT = THREE.RepeatWrapping; wT.needsUpdate = true; }
-    const wallMat = toonMaterial({ map: wT || null, color: wT ? 0xffffff : 0x6a5070 });
-    const roofMat = toonMaterial({ color: D.roof }), stoneMat = toonMaterial({ color: 0x5a4a62 }), woodMat = toonMaterial({ color: 0x6b4a32 });
-    for (const b of D.solids) this.addSolid(b, b.stall || b.altar || b.wall || b.clock ? (b.wall || b.altar ? stoneMat : woodMat) : wallMat, roofMat);
+    const rep = (t) => { if (!t) return null; t = t.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+    // machiya fronts are one picture per storey pair, so they tile across but stretch up; the old facade tiles both ways
+    const machiya = rep(tex.mk_machiya), wT = machiya || rep(tex[D.wall]), sT = rep(tex.mk_stone);
+    const wallMat = toonMaterial({ map: wT || null, color: wT ? 0xffffff : 0x6a5070 }); wallMat.userData.tile = machiya ? [5, 0] : [6, 6];
+    const roofMat = toonMaterial({ color: D.roof }), woodMat = toonMaterial({ color: 0x6b4a32 });
+    const stoneMat = toonMaterial({ map: sT || null, color: sT ? 0xffffff : 0x5a4a62 }); stoneMat.userData.tile = [3, 0];
+    const art = (n) => !!models[n];
+    this.artProps = {};
+    for (const b of D.solids) {
+      const hide = (b.stall && art('mk_stall')) || (b.altar && art('mk_hokora')) || (b.clock && art('mk_clock'));
+      const m = this.addSolid(b, b.stall || b.altar || b.wall || b.clock ? (b.wall || b.altar ? stoneMat : woodMat) : wallMat, roofMat, hide);
+      if (hide) m.visible = false;
+    }
+    // art props over the greybox boxes they replace (the boxes still collide)
+    for (const b of D.solids) {
+      const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, w = b.maxX - b.minX, d = b.maxZ - b.minZ;
+      if (b.stall) this.prop('mk_stall', cx, cz, { h: 3, w: w + 0.4, d: d + 1 });
+      else if (b.altar) this.prop('mk_hokora', cx, cz, { h: 2.6, w: w + 0.4, d: d + 1.2 });
+      else if (b.clock) this.artProps.clock = this.prop('mk_clock', cx, cz, { h: 4.8 });
+    }
+    const T = PROPS.torii; this.prop('mk_torii', T.x, T.z, { h: T.h, w: T.w + 0.6 });
+    const Wl = PROPS.well; this.artProps.well = this.prop('mk_well', Wl.x, Wl.z, { h: Wl.h, w: Wl.r * 2.4, d: Wl.r * 2.4, facing: Wl.facing });
+    for (const [x, z, f] of PROPS.posts) this.prop('mk_post', x, z, { h: 2.7, facing: f, outline: 0 });
+    for (const [m, x, z, h, f] of PROPS.dressing) this.prop(m, x, z, { h, facing: f, outline: 0 }); // small set dressing skips the outline pass to save triangles
+    this.extras = models.mk_villager ? PROPS.extras.map((e, i) => {
+      const c = makeCharacter('mk_villager', { height: 1.6, faceFlip: false });
+      if (c.mixer && !c.has('idle')) { const first = Object.values(c.actions)[0]; if (first) c.actions.idle = first; }
+      c.root.position.set(e.x, 0, e.z); c.root.rotation.y = e.facing; c.loopName = 'idle'; c.play('idle', 0);
+      if (c.mixer) c.mixer.setTime(i * 1.3); // not in step with each other
+      sc.add(c.root); return c;
+    }) : [];
+    // the mural and the workshop front are pictures on their buildings
+    for (const b of D.solids) {
+      const cz = (b.minZ + b.maxZ) / 2, d = b.maxZ - b.minZ;
+      if (b.mural) this.panel('mk_mural', b.maxX + 0.02, 3.4, cz, Math.min(d - 0.6, 9), Math.min(d - 0.6, 9) * 0.56, Math.PI / 2);
+      if (b.workshop) this.panel('mk_workshop', b.minX - 0.02, 3.3, cz, d - 1.2, Math.min(b.h - 1, d - 1.2), -Math.PI / 2);
+    }
     this.gateMesh = this.addSolid(D.gate, toonMaterial({ color: 0x9a2a2a }), null);
     // lantern props along the walls and crates by the stalls
     for (const [x, z] of [[-13.6, -12], [13.6, -14], [-13.6, 8], [13.6, 11], [-3.6, -24], [3.6, -26]]) { const l = cloneStatic('lantern', { height: 1.1 }); if (l) { l.position.set(x, 2.6, z); sc.add(l); } }
@@ -66,7 +121,9 @@ export class ExploreMode {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; this.clockCanvas = cv;
     this.clockTex = new THREE.CanvasTexture(cv);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshBasicMaterial({ map: this.clockTex, fog: false }));
-    face.position.set(0, 4.2, -7.58); sc.add(face);
+    // with the clock model the time shows on a plate under its face; the greybox post wears it on top
+    if (this.artProps.clock) { face.scale.setScalar(0.5); face.position.set(0, 2.05, -7.62); } else face.position.set(0, 4.2, -7.58);
+    sc.add(face);
     // a warm pool of light under the memory and a beacon at the chase gate
     this.memGlow = new THREE.PointLight(0xfff2c0, 0, 6, 1.5); this.memGlow.position.set(-16, 1.4, -30); sc.add(this.memGlow);
     this.memSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW.warm, color: 0xfff2c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -76,19 +133,27 @@ export class ExploreMode {
     this.hero = makeCharacter('suzu', { height: 1.6, outline: 0.02, fallbackColor: 0xff5a4a });
     this.hero.loopName = 'idle'; this.hero.play('idle', 0); sc.add(this.hero.root);
     this.npcs = D.npcs.map((n) => {
-      const c = makeCharacter(n.model || '__none__', { height: n.model ? 1.72 : 1.65, fallbackColor: n.color });
+      const c = makeCharacter(n.model && models[n.model] ? n.model : '__none__', { height: n.model === 'mk_fuyu' ? 1.66 : 1.72, fallbackColor: n.color, faceFlip: !/^mk_/.test(n.model || '') });
+      // generated characters carry one idle clip under their own name
+      if (c.mixer && !c.has('idle')) { const first = Object.values(c.actions)[0]; if (first) c.actions.idle = first; }
       c.root.position.set(n.x, 0, n.z); c.root.rotation.y = n.facing; c.loopName = 'idle'; c.play('idle', 0); sc.add(c.root);
       return { def: n, ch: c };
     });
     this.boxes = D.solids.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ }));
     for (const n of D.npcs) this.boxes.push({ minX: n.x - 0.35, maxX: n.x + 0.35, minZ: n.z - 0.35, maxZ: n.z + 0.35 });
+    if (this.artProps.well) this.boxes.push({ minX: Wl.x - Wl.r, maxX: Wl.x + Wl.r, minZ: Wl.z - Wl.r, maxZ: Wl.z + Wl.r });
+    for (const [m, x, z, , , r] of PROPS.dressing) if (models[m] && r) this.boxes.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
+    for (const e of this.extras.length ? PROPS.extras : []) this.boxes.push({ minX: e.x - 0.3, maxX: e.x + 0.3, minZ: e.z - 0.3, maxZ: e.z + 0.3 });
+    for (const [x, z] of models.mk_post ? PROPS.posts : []) this.boxes.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
     for (const L0 of D.lanterns) this.boxes.push({ minX: L0.x - 0.2, maxX: L0.x + 0.2, minZ: L0.z - 0.2, maxZ: L0.z + 0.2 });
   }
-  addSolid(b, mat, roofMat) {
+  addSolid(b, mat, roofMat, bare = false) {
     const h = b.h || 3, w = b.maxX - b.minX, d = b.maxZ - b.minZ;
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), b.stall ? toonMaterial({ color: 0x6b4a32 }) : mat);
-    if (mat.map) { const g = m.geometry, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { const face = Math.floor(i / 4); const sx = face < 2 ? d : w; uv.setXY(i, uv.getX(i) * sx / 6, uv.getY(i) * h / 6); } }
+    // tile = [metres per repeat across, metres per repeat up]; 0 up means one picture over the full height
+    if (mat.map) { const [tu, tv] = mat.userData.tile || [6, 6], uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) { const face = Math.floor(i / 4); const sx = face < 2 ? d : w; uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(sx / tu)), uv.getY(i) * (tv ? h / tv : 1)); } }
     m.position.set((b.minX + b.maxX) / 2, h / 2, (b.minZ + b.maxZ) / 2); this.scene.add(m);
+    if (bare) return m;
     if (b.stall) { const cloth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.12, d + 0.8), toonMaterial({ color: b.stall })); cloth.position.set(m.position.x, h + 0.35, m.position.z); this.scene.add(cloth); }
     else if (roofMat && h > 5) { const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.5, d + 0.8), roofMat); roof.position.set(m.position.x, h + 0.25, m.position.z); this.scene.add(roof); }
     return m;
@@ -247,7 +312,7 @@ export class ExploreMode {
     h.root.position.set(b.x, 0, b.z); h.root.rotation.y = b.facing;
     if (b.speed > 0.4) { h.loopName = 'run'; h.play('run', 0.2, { speed: Math.max(0.45, Math.min(1.15, b.speed / 5.6)) }); }
     else { h.loopName = 'idle'; h.play('idle', 0.25); }
-    h.update(dt); for (const n of this.npcs) n.ch.update(dt);
+    h.update(dt); for (const n of this.npcs) n.ch.update(dt); for (const e of this.extras) e.update(dt);
     // camera eases in behind the player while moving, unless the player turned it recently
     if (b.speed > 0.5 && this.time - this.dragAt > CAM.dragIdle) { let d = b.facing - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, CAM.follow * dt * (b.speed / 5.6)); }
     this.placeCamera(Math.min(1, dt * 10));
