@@ -322,7 +322,7 @@ export class UI {
   // ---------- in-run ----------
   onRunStart(game) {
     this.hudCache = {};
-    $('#bossbar').classList.add('hidden');
+    $('#bossbar').classList.add('hidden'); this.bossStagger(null);
     $('#pops').innerHTML = ''; this.prompt(null); $('#caption').classList.remove('show'); this.dawn(false); $('#fx-danger').style.opacity = 0;
     $('#ab-burst').classList.toggle('lock', !save.data.unlocked.burst);
     const lo = !!game.loopOn;
@@ -435,7 +435,7 @@ export class UI {
     set('meter', m, (v) => { $('#meter').style.width = v + '%'; $('#meter-pct').textContent = v; $('.meter').classList.toggle('full', v >= 100); });
     let label, prog;
     if (g.mode === 'survival') { label = `${{ pursuit: 'PURSUIT', race: 'RACE', raid: 'RAID' }[g.variant] || 'SURVIVAL'} · ${Math.floor(g.distance)} m`; prog = (g.distance % SURVIVAL.cycleEvery) / SURVIVAL.cycleEvery; }
-    else if (g.bossPhase) { label = 'BOSS · BREAK THE MASK'; prog = 1; }
+    else if (g.bossPhase) { label = g.stage && g.stage.boss && g.stage.boss.duel ? 'BOSS · STOP THE CLOCK' : 'BOSS · BREAK THE MASK'; prog = 1; }
     else { label = `${g.stage.name.toUpperCase()} · ${Math.floor(g.distance)} / ${g.stage.length} m`; prog = Math.min(1, g.distance / g.stage.length); }
     set('label', label, (v) => $('#prog-label').textContent = v);
     set('prog', Math.round(prog * 200), (v) => $('#prog-bar').style.width = (v / 2) + '%');
@@ -477,6 +477,8 @@ export class UI {
     this._banUntil = now + 2300; document.body.classList.add('banner-on'); this._msgTick(); const el = $('#banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
   prompt(text, kind, ttl) { const el = $('#prompt'); clearTimeout(this._promptT); if (!text) { el.classList.add('hidden'); return; } el.dataset.k = kind || ''; el.querySelector('.txt').textContent = text; el.classList.remove('hidden'); if (ttl) this._promptT = setTimeout(() => el.classList.add('hidden'), ttl * 1000); }
   warn(dir) { const el = $('#warn-' + dir); if (!el) return; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+  // Clock Keeper stagger meter under the boss bar: null hides it, open makes it pulse
+  bossStagger(k, open) { const el = $('#boss-stag'); if (!el) return; const row = el.parentElement; row.classList.toggle('hidden', k == null); if (k == null) return; el.style.width = (Math.min(1, k) * 100) + '%'; row.classList.toggle('open', !!open); }
   bossBar(hp, max) { $('#bossbar').classList.remove('hidden'); $('#boss-hp').style.width = (hp / max * 100) + '%'; }
   flash(color) {
     if (save.data.settings.noFlash) return;
@@ -533,7 +535,7 @@ export class UI {
   results(r) {
     this.last = r; $('#fx-danger').style.opacity = 0; $('#fx-dawn').classList.remove('on');
     $('#res-portrait').src = images[r.hero.portrait] || '';
-    $('#res-title').textContent = r.variant === 'raid' ? (r.raid && r.raid.won ? 'RAID CLEARED' : 'RAID OVER') : r.variant === 'race' ? `PLACE ${r.raceRank} OF 9` : r.cleared ? (r.stage.boss ? 'HIKARI IS SAFE' : r.stage.calm ? 'GOOD MORNING' : 'DISTRICT RESTORED') : (r.endReason === 'crash' ? 'CRASHED!' : r.endReason === 'caught' ? 'CAPTURED!' : (r.mode === 'survival' ? 'RUN OVER' : 'CAPTURED!'));
+    $('#res-title').textContent = r.variant === 'raid' ? (r.raid && r.raid.won ? 'RAID CLEARED' : 'RAID OVER') : r.variant === 'race' ? `PLACE ${r.raceRank} OF 9` : r.cleared ? (r.stage.boss && r.stage.boss.final ? 'HIKARI IS SAFE' : r.stage.calm ? 'GOOD MORNING' : 'DISTRICT RESTORED') : (r.endReason === 'crash' ? 'CRASHED!' : r.endReason === 'caught' ? 'CAPTURED!' : (r.mode === 'survival' ? 'RUN OVER' : 'CAPTURED!'));
     $('#res-stage').textContent = (r.mode === 'survival' ? ({ pursuit: 'Endless Pursuit', race: 'Nine Lanterns Race', raid: 'Raid' }[r.variant] || 'Survival') : r.stage.name) + ' · ' + r.hero.name;
     $('#res-rank').textContent = r.rank;
     $('#res-pb').classList.toggle('hidden', !r.isPB);

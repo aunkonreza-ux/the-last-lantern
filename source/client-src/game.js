@@ -10,6 +10,7 @@ import { audio } from './audio.js';
 import { save, persist } from './save.js';
 import { installItems } from './gameitems.js';
 import { installCombat } from './gamecombat.js';
+import { installDuel } from './gameduel.js';
 import { installLoop, dressHero, lanternTint } from './gameloop.js';
 import { installChase, CHASE, OBST, STATUS } from './gamechase.js';
 import { installRoute, ROUTE, LAYER } from './route.js';
@@ -175,7 +176,7 @@ export class Game {
     for (const r of this.rain || []) { this.scene.remove(r.mesh); this.scene.remove(r.marker); }
     this.lanterns = []; this.rain = [];
     for (const r of this.rings || []) this.scene.remove(r.mesh);
-    if (this.boss) rm(this.boss.char);
+    if (this.boss) { this.cleanupDuel(this.boss); rm(this.boss.char); }
     this.scene.remove(this.glow);
     for (const fr of this.frags || []) if (fr.mesh) this.scene.remove(fr.mesh);
     this.frags = [];
@@ -550,6 +551,7 @@ export class Game {
     this.ui.bossBar(this.boss.hp, B.hp); this.ui.bossName(B.name || 'BOSS');
     audio.sfx('sfx_hiss', 1, 0.6); this.addShake(0.6);
     this.meter = Math.max(this.meter, 50);
+    if (B.duel) this.spawnDuel(this.boss);
     if (B.phases) this.enterPhase(0);
     // short intro shot: letterbox, slow motion, camera swings round to face it
     this.cine = { t: 2.4, b: this.boss }; this.boss.slamT += 2.4; this.ui.letterbox(true);
@@ -1009,7 +1011,8 @@ export class Game {
     const b = this.boss;
     if (b) {
       b.char.update(dt);
-      if (b.walk > 0) {
+      if (b.duel) this.updateDuel(b, dt, speed);
+      else if (b.walk > 0) {
         b.walk -= dt; const k = 1 - b.walk / b.walk0;
         const target = p.z - (16 - k * 13.5); b.z += (target - b.z) * Math.min(1, dt * 2); b.x += (p.x * 0.2 - b.x) * Math.min(1, dt);
         b.char.root.rotation.y = Math.PI;
@@ -1084,7 +1087,8 @@ export class Game {
     for (const l of this.lanterns) if (!l.dead) this.freeLantern(l);
     for (let k = 0; k < 10; k++) this.orbs.spawn(rand(-HW + 1, HW - 1), 1, p.z - 10 - k * 3);
     this.onDawnStart();
-    if (this.boss && !(this.boss.walk > 0) && this.variant !== 'raid') {
+    if (this.boss && this.boss.duel) this.duelDawn(this.boss);
+    else if (this.boss && !(this.boss.walk > 0) && this.variant !== 'raid') {
       const b = this.boss, B = this.stage.boss; b.hp--; b.stagger = this.sty ? 3.2 : 2.2; b.char.play('hit', 0.05, { once: true }); b.anim && b.anim.event('hit', { heavy: true });
       this.shards.burst(b.x, 3, b.z, [0xffffff, 0xfff2c0, 0x1a0a2a], 40, 9);
       this.ui.bossBar(b.hp, B.hp); this.addScore(2000, 'MASK CRACK!', 'gold'); this.ui.impact();
@@ -1116,7 +1120,7 @@ export class Game {
   updateCamera(dt) {
     const p = this.p; if (!p) return;
     const cutin = this.state === 'cutin';
-    const bossCam = this.bossPhase && this.boss;
+    const bossCam = this.bossPhase && this.boss && !this.boss.duel; // the Keeper stays ahead: the run camera frames it, and stays under the hanging lanterns
     const tgt = this._ct || (this._ct = new THREE.Vector3()); const look = this._cl || (this._cl = new THREE.Vector3());
     const cine = this.cine && this.boss;
     const R = this.route; const psi = R ? R.psi : 0;
@@ -1204,6 +1208,7 @@ export class Game {
 }
 installItems(Game);
 installCombat(Game);
+installDuel(Game);
 installLoop(Game);
 installChase(Game);
 installRoute(Game);

@@ -18,7 +18,7 @@ export function installCombat(Game) {
     this.scene.add(this.slashArc); this.slashArc.material.opacity = 0;
   };
   P.cleanupCombat = function () { if (this.slashArc) this.scene.remove(this.slashArc); };
-  P.strikeDown = function () { if (this.state !== 'run' || this.sealed) return; this.cb.holding = true; this.cb.holdT = 0; };
+  P.strikeDown = function () { if (this.state !== 'run' || this.sealed) return; this.duelPress && this.duelPress(); this.cb.holding = true; this.cb.holdT = 0; };
   P.strikeUp = function () {
     const cb = this.cb; if (!cb || !cb.holding) return; cb.holding = false;
     if (this.state !== 'run' || this.sealed) return;
@@ -70,7 +70,7 @@ export function installCombat(Game) {
     const b = this.boss;
     if (b && !(b.walk > 0) && Math.abs(b.z - p.z) < R + 2.2) {
       hits++; this.meter += heavy ? 18 : finisher ? 10 : 5; if (this.variant === 'raid') this.damageBoss(heavy ? 60 : finisher ? 25 : 8);
-      b.stagger = Math.max(b.stagger, heavy ? 1.6 : finisher ? 0.9 : 0.35);
+      if (b.duel) this.duelHit(b, heavy || finisher); else b.stagger = Math.max(b.stagger, heavy ? 1.6 : finisher ? 0.9 : 0.35);
       b.char.play('hit', 0.04, { once: true, speed: 1.5 });
       this.shards.burst(b.x, 2.4, b.z, [0xffffff, 0x9ff6ff, 0x1a0a2a], heavy ? 30 : 14, 7);
       this.addScore(heavy ? 500 : 200, heavy ? 'HEAVY HIT' : 'HIT', 'cyan');

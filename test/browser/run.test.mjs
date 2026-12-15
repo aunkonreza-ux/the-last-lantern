@@ -78,3 +78,50 @@ test('failed chapter run with a high score ranks C at best', async () => {
   });
   assert.equal(r, 'C');
 });
+
+test('Clock Keeper: telegraph, parry, perfect dodge, open face, cracks, Dawnbreak, defeat clears', async () => {
+  const r = await page.evaluate(() => {
+    const g = __game, S = __save; S.data.tutorialDone = true; S.data.unlocked.dawn = true; S.data.difficulty = 'normal';
+    g.beforeBoss = () => false;
+    g.start('stage', 0, 'suzu'); g.tutorial = null; g.state = 'run';
+    g.spawnBoss(); g.cine = null; const b = g.boss, d = b.duel;
+    const out = { duel: !!d, hp: b.hp, stagShown: !document.querySelector('#boss-stag').parentElement.classList.contains('hidden') };
+    const stepTo = (pred, max = 600) => { for (let i = 0; i < max && !pred(); i++) g.step(1 / 60); return pred(); };
+    // 1. a telegraph appears, then the player steps out at the last moment: perfect dodge
+    g.p.x = g.p.targetX = 0; g.p.iframe = 0; g.p.invuln = 0;
+    out.wind = stepTo(() => d.state === 'wind'); out.lanes = b.lanes.length;
+    stepTo(() => d.atk && d.atk.at - g.time < 0.12);
+    g.p.x = g.p.targetX = d.atk.zones[0].x > 0 ? -3.4 : 3.4;
+    stepTo(() => d.state !== 'wind');
+    out.perfect = d.stats.perfect;
+    // 2. next sweep: stand in it and press STRIKE just before impact: parry
+    g.p.invuln = 0; g.p.iframe = 0;
+    stepTo(() => d.state === 'wind'); g.p.x = g.p.targetX = d.atk.zones[0].x;
+    stepTo(() => d.atk && d.atk.at - g.time < 0.1); g.strikeDown(); g.strikeUp();
+    stepTo(() => d.state !== 'wind');
+    out.parry = d.stats.parry; out.hit = d.stats.hit;
+    // 3. fill the meter with strikes in the punish window until the face opens, then crack it
+    for (let k = 0; k < 20 && d.state !== 'broken'; k++) { d.openT = 1; g.cb.gapT = 0; g.strike(); }
+    out.broken = d.state === 'broken'; g.cb.gapT = 0; g.strike();
+    out.hpAfterCrack = b.hp; out.reel = d.state;
+    // 4. Dawnbreak cracks it even when closed; the last hour clears the chapter
+    g.p.invuln = 1; g.state = 'run'; g.meter = 100; g.startDawn();
+    out.hpAfterDawn = b.hp;
+    g.dawnT = 0; g.state = 'run'; g.meter = 100; g.startDawn();
+    out.bossGone = g.boss === null;
+    stepTo(() => g.state === 'clear' || g.state === 'idle', 300);
+    out.state = g.state;
+    out.lanesLeft = b.lanes.length; out.faceInScene = !!b.face.parent;
+    return out;
+  });
+  assert.ok(r.duel, 'Festival Streets boss is the Clock Keeper duel'); assert.equal(r.hp, 3); assert.ok(r.stagShown);
+  assert.ok(r.wind && r.lanes > 0, 'sweep telegraphed on the road');
+  assert.equal(r.perfect, 1, 'perfect dodge');
+  assert.equal(r.parry, 1, 'parry'); assert.equal(r.hit, 0);
+  assert.ok(r.broken, 'meter broke, face open');
+  assert.equal(r.hpAfterCrack, 2); assert.equal(r.reel, 'reel');
+  assert.equal(r.hpAfterDawn, 1);
+  assert.ok(r.bossGone);
+  assert.notEqual(r.state, 'run');
+  assert.equal(r.lanesLeft, 0); assert.equal(r.faceInScene, false);
+});
